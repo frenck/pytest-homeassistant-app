@@ -1,0 +1,57 @@
+---
+name: Test a Home Assistant app
+description: Start your Home Assistant app and test it, also in a real Home Assistant
+author: Franck Nijhof
+branding:
+  color: blue
+  icon: check-circle
+
+inputs:
+  app:
+    description: Folder of the app, or the folder above it
+    default: ""
+  image:
+    description: Image to test, instead of building the app
+    default: ""
+  base:
+    description: Base image to build the app with
+    default: ""
+  store:
+    description: Git repository or folder of the store, to test updates from there
+    default: ""
+  supervisor:
+    description: >-
+      Version or channel (stable, beta, dev) of the Supervisor, to test in a real
+      Home Assistant. Without it, a simulated Supervisor is used.
+    default: ""
+  homeassistant:
+    description: >-
+      Version or channel of Home Assistant (default: the one that goes with the
+      Supervisor)
+    default: ""
+  args:
+    description: Other arguments for pytest
+    default: ""
+  python-version:
+    description: Version of Python to run the tests with
+    default: "3.14"
+
+runs:
+  using: composite
+  steps:
+    - name: 🏗 Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+    - name: 🚀 Test the app
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+        ARGS: ${{ inputs.args }}
+        BASE: ${{ inputs.base }}
+        HOMEASSISTANT: ${{ inputs.homeassistant }}
+        IMAGE: ${{ inputs.image }}
+        PYTHON_VERSION: ${{ inputs.python-version }}
+        STORE: ${{ inputs.store }}
+        SUPERVISOR: ${{ inputs.supervisor }}
+      run: '"${GITHUB_ACTION_PATH}/action.sh"'

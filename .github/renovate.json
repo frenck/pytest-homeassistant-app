@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["helpers:pinGitHubActionDigests"],
+  "rebaseWhen": "behind-base-branch",
+  "dependencyDashboard": true,
+  "labels": ["dependencies", "no-stale"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true
+  },
+  "commitMessagePrefix": "⬆️",
+  "packageRules": [
+    {
+      "matchManagers": ["pep621", "pip_requirements"],
+      "addLabels": ["python"]
+    },
+    {
+      "matchManagers": ["pep621", "pip_requirements"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "addLabels": ["github_actions"],
+      "rangeStrategy": "pin"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["pre-commit"],
+      "addLabels": ["pre-commit"]
+    },
+    {
+      "description": "Do not let Renovate pin or bump the setup-python python-version. The GitHub Actions runner images lag CPython patch releases, so pinning to the newest patch breaks setup-uv/setup-python until the runners catch up. Keep the major.minor spec (3.14) and manage supported versions by hand.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "What is installed in the image of the simulated Supervisor",
+      "managerFilePatterns": ["/simulated/Dockerfile$/"],
+      "matchStrings": [
+        "pip install .*?(?<depName>[a-z]+)==(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "The browser that pages are opened in",
+      "managerFilePatterns": ["/browser.py$/"],
+      "matchStrings": [
+        "IMAGE = \"(?<depName>[^:\"]+):(?<currentValue>[0-9.]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

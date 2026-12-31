@@ -1,0 +1,106 @@
+---
+# Hooks for prek (https://prek.j178.dev), a fast, drop-in pre-commit runner.
+# Run all hooks with `prek run --all-files` (or `pre-commit run --all-files`).
+#
+# Every tool that is also a project dependency runs through `uv run` as a local
+# hook, so its version comes from uv.lock (the single source of truth) and can
+# never drift from a separate `rev:` pin. Only tools that are not Python
+# dependencies (the pre-commit file hooks, actionlint, prettier) stay pinned by
+# `rev`; each has a single source, so it does not drift either.
+ci:
+  # pre-commit.ci cannot run the `language: system` hooks below (they need uv),
+  # so skip them there; CI enforces them via the dedicated uv-based workflows
+  # instead.
+  skip:
+    - ruff-check
+    - ruff-format
+    - mypy
+    - ty
+    - codespell
+    - zizmor
+  autofix_commit_msg: "chore(pre-commit): auto-fixes from hooks"
+  autoupdate_commit_msg: "chore(pre-commit): autoupdate hooks"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-toml
+      - id: check-json
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+
+  # actionlint is a Go binary, not a Python dependency, so it stays pinned here.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # Markdown / YAML / JSON formatting for the configs and docs.
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: v3.4.2
+    hooks:
+      - id: prettier
+        # Recorded, and only for computers
+        exclude: ^src/pytest_homeassistant_app/simulated/demo\.json$
+        types_or: [markdown, yaml, json]
+
+  # Local hooks: every tool runs through uv, so the version is whatever uv.lock
+  # pins. No `rev:` to drift.
+  - repo: local
+    hooks:
+      # Both ruff hooks run over the whole tree, exactly as CI does, rather than
+      # over the Python files prek hands them. Ruff also formats fenced Python
+      # inside markdown, so a docs-only change would otherwise never reach it
+      # (no .py file changed, so a python-typed hook does not run at all) and a
+      # gate that is green locally could still fail CI on a docs code block.
+      - id: ruff-check
+        name: "🐶 Ruff linter"
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: uv run --no-sync ruff check --fix .
+        require_serial: true
+      - id: ruff-format
+        name: "🐶 Ruff formatter"
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: uv run --no-sync ruff format .
+        require_serial: true
+      - id: mypy
+        name: "🆎 Static typing with mypy"
+        language: system
+        types: [python]
+        files: ^src/pytest_homeassistant_app/
+        pass_filenames: false
+        entry: uv run --no-sync mypy src/pytest_homeassistant_app
+        require_serial: true
+      - id: ty
+        name: "🆎 Static typing with ty"
+        language: system
+        types: [python]
+        files: ^src/pytest_homeassistant_app/
+        pass_filenames: false
+        entry: uv run --no-sync ty check src/pytest_homeassistant_app
+        require_serial: true
+      - id: codespell
+        name: "🔤 Check for common misspellings"
+        language: system
+        types: [text]
+        entry: uv run --no-sync codespell
+      - id: zizmor
+        name: "🌈 Audit GitHub Actions workflows with zizmor"
+        language: system
+        types: [yaml]
+        files: ^(\.github/workflows/|action\.yml$)
+        pass_filenames: false
+        entry: uv run --no-sync zizmor .github/workflows/ action.yml --persona=pedantic

@@ -1,0 +1,183 @@
+---
+name: Tests
+
+# yamllint disable-line rule:truthy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # New versions of the Supervisor and Home Assistant come out all the time
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+# Cancel superseded runs for the same ref to save CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.13", "3.14", "3.15"]
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - name: 🏗 Install dependencies
+        run: uv sync --locked --group test
+      - name: 🚀 Run the tests
+        run: uv run --no-sync coverage run -m pytest -m "not docker" --timeout 20
+      - name: 🚀 Test the example app
+        run: >
+          uv run --no-sync coverage run -m pytest tests/example
+          --app tests/example/app --app-store tests/example/store
+      - name: ⬆️ Upload coverage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.python }}
+          include-hidden-files: true
+          path: .coverage.*
+
+  versions:
+    name: Dependencies (${{ matrix.versions }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # What is not released yet can be broken without us being able to help it
+    continue-on-error: ${{ matrix.versions == 'newest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - versions: lowest
+            python: "3.13"
+          - versions: newest
+            python: "3.15"
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+      - name: 🚀 Run the tests
+        env:
+          VERSIONS: ${{ matrix.versions }}
+        run: uv run --locked --only-group dev just test-versions "${VERSIONS}"
+
+  validation:
+    name: Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - name: 🚀 Compare with the code of the Supervisor
+        run: uv run --locked --only-group dev just test-validation
+
+  real:
+    name: Real Home Assistant (${{ matrix.channel }}, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    # What is not released yet can be broken without us being able to help it
+    continue-on-error: ${{ matrix.channel == 'dev' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, beta, dev]
+        runner: [ubuntu-latest]
+        include:
+          - channel: stable
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.15"
+      - name: 🏗 Install dependencies
+        run: uv sync --locked --group test
+      - name: 🚀 Test the example app in a real Home Assistant
+        env:
+          CHANNEL: ${{ matrix.channel }}
+        run: >
+          uv run --no-sync coverage run -m pytest tests/example
+          --app tests/example/app --supervisor "${CHANNEL}"
+      - name: ⬆️ Upload coverage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.channel }}-${{ matrix.runner }}
+          include-hidden-files: true
+          path: .coverage.*
+
+  action:
+    name: Action
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🚀 Test the example app with the action
+        # This has to be what was just checked out
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          app: tests/example/app
+          args: tests/example -k "ingress or stops"
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [pytest, real]
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.15"
+      - name: 🏗 Install dependencies
+        run: uv sync --locked --group test
+      - name: ⬇️ Download coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: 🚀 Check that everything is covered
+        run: |
+          uv run --no-sync coverage combine
+          uv run --no-sync coverage report

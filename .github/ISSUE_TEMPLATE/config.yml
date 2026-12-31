@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💡 Feature request or idea
+    url: https://github.com/frenck/pytest-homeassistant-app/discussions/categories/ideas
+    about: Suggest and discuss new features and ideas.
+  - name: 💬 Questions & discussions
+    url: https://github.com/frenck/pytest-homeassistant-app/discussions
+    about: Ask questions and discuss pytest-homeassistant-app with the community.
+  - name: 🔒 Report a security issue
+    url: https://github.com/frenck/pytest-homeassistant-app/security/advisories/new
+    about: Report a vulnerability privately.

@@ -1,0 +1,1140 @@
+{
+  "answers": {
+    "addons": {
+      "addons": [
+        {
+          "advanced": "bool",
+          "available": "bool",
+          "build": "bool",
+          "description": "str",
+          "detached": "bool",
+          "homeassistant": null,
+          "icon": "bool",
+          "logo": "bool",
+          "name": "str",
+          "repository": "str",
+          "slug": "str",
+          "stage": "str",
+          "state": "str",
+          "system_managed": "bool",
+          "update_available": "bool",
+          "url": "str",
+          "version": "str",
+          "version_latest": "str"
+        }
+      ]
+    },
+    "addons/self/info": {
+      "advanced": "bool",
+      "apparmor": "str",
+      "arch": ["str"],
+      "audio": "bool",
+      "audio_input": null,
+      "audio_output": null,
+      "auth_api": "bool",
+      "auto_update": "bool",
+      "available": "bool",
+      "boot": "str",
+      "boot_config": "str",
+      "build": "bool",
+      "changelog": "bool",
+      "description": "str",
+      "detached": "bool",
+      "devices": ["str"],
+      "devicetree": "bool",
+      "discovery": ["str"],
+      "dns": ["str"],
+      "docker_api": "bool",
+      "documentation": "bool",
+      "full_access": "bool",
+      "gpio": "bool",
+      "hassio_api": "bool",
+      "hassio_role": "str",
+      "homeassistant": null,
+      "homeassistant_api": "bool",
+      "host_dbus": "bool",
+      "host_ipc": "bool",
+      "host_network": "bool",
+      "host_pid": "bool",
+      "host_uts": "bool",
+      "hostname": "str",
+      "icon": "bool",
+      "ingress": "bool",
+      "ingress_entry": "str",
+      "ingress_panel": "bool",
+      "ingress_port": "int",
+      "ingress_url": "str",
+      "ip_address": "str",
+      "kernel_modules": "bool",
+      "log_format": "str",
+      "logo": "bool",
+      "long_description": null,
+      "machine": [],
+      "name": "str",
+      "network": {
+        "80/tcp": "int",
+        "81/tcp": null
+      },
+      "network_description": null,
+      "options": {
+        "crash": "bool",
+        "discovery": "bool",
+        "greeting": "str",
+        "ssl": "bool"
+      },
+      "privileged": ["str"],
+      "protected": "bool",
+      "rating": "int",
+      "repository": "str",
+      "schema": [
+        {
+          "name": "str",
+          "required": "bool",
+          "type": "str"
+        }
+      ],
+      "services": ["str"],
+      "signed": "bool",
+      "slug": "str",
+      "stage": "str",
+      "startup": "str",
+      "state": "str",
+      "stdin": "bool",
+      "system_managed": "bool",
+      "system_managed_config_entry": null,
+      "translations": {},
+      "uart": "bool",
+      "udev": "bool",
+      "update_available": "bool",
+      "url": "str",
+      "usb": "bool",
+      "version": "str",
+      "version_latest": "str",
+      "video": "bool",
+      "watchdog": "bool",
+      "webui": "str"
+    },
+    "addons/self/options/config": {
+      "crash": "bool",
+      "discovery": "bool",
+      "greeting": "str",
+      "ssl": "bool"
+    },
+    "addons/self/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "audio/info": {
+      "audio": {
+        "application": [],
+        "card": [],
+        "input": [],
+        "output": [
+          {
+            "applications": [],
+            "card": null,
+            "default": "bool",
+            "description": "str",
+            "index": "int",
+            "mute": "bool",
+            "name": "str",
+            "volume": "float"
+          }
+        ]
+      },
+      "host": "str",
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str"
+    },
+    "audio/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "available_updates": {
+      "available_updates": []
+    },
+    "backups": {
+      "backups": []
+    },
+    "backups/info": {
+      "backups": [],
+      "days_until_stale": "int"
+    },
+    "cli/info": {
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str"
+    },
+    "cli/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "core/info": {
+      "arch": "str",
+      "audio_input": null,
+      "audio_output": null,
+      "backups_exclude_database": "bool",
+      "boot": "bool",
+      "duplicate_log_file": "bool",
+      "image": "str",
+      "ip_address": "str",
+      "machine": "str",
+      "port": "int",
+      "ssl": "bool",
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str",
+      "watchdog": "bool"
+    },
+    "core/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "dns/info": {
+      "fallback": "bool",
+      "host": "str",
+      "llmnr": "bool",
+      "locals": [],
+      "mdns": "bool",
+      "servers": [],
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str"
+    },
+    "dns/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "docker/info": {
+      "enable_ipv6": null,
+      "logging": "str",
+      "mtu": null,
+      "registries": {},
+      "storage": "str",
+      "version": "str"
+    },
+    "docker/registries": {
+      "registries": {}
+    },
+    "hardware/audio": {
+      "audio": {
+        "input": {},
+        "output": {
+          "auto_null": "str"
+        }
+      }
+    },
+    "hardware/info": {
+      "devices": [
+        {
+          "attributes": {
+            "DEVNAME": "str",
+            "DEVPATH": "str",
+            "MAJOR": "str",
+            "MINOR": "str",
+            "SUBSYSTEM": "str"
+          },
+          "by_id": null,
+          "children": [],
+          "dev_path": "str",
+          "name": "str",
+          "subsystem": "str",
+          "sysfs": "str"
+        }
+      ],
+      "drives": []
+    },
+    "homeassistant/info": {
+      "arch": "str",
+      "audio_input": null,
+      "audio_output": null,
+      "backups_exclude_database": "bool",
+      "boot": "bool",
+      "duplicate_log_file": "bool",
+      "image": "str",
+      "ip_address": "str",
+      "machine": "str",
+      "port": "int",
+      "ssl": "bool",
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str",
+      "watchdog": "bool"
+    },
+    "host/info": {
+      "agent_version": null,
+      "all_features": ["str"],
+      "apparmor_version": null,
+      "boot_timestamp": null,
+      "broadcast_llmnr": null,
+      "broadcast_mdns": null,
+      "chassis": null,
+      "cpe": null,
+      "deployment": null,
+      "disk_free": "float",
+      "disk_life_time": null,
+      "disk_total": "float",
+      "disk_used": "float",
+      "dt_synchronized": null,
+      "dt_utc": "str",
+      "features": ["str"],
+      "hostname": null,
+      "kernel": null,
+      "llmnr_hostname": null,
+      "operating_system": null,
+      "startup_time": null,
+      "timezone": null,
+      "use_ntp": null,
+      "virtualization": null
+    },
+    "host/services": {
+      "services": []
+    },
+    "info": {
+      "arch": "str",
+      "channel": "str",
+      "docker": "str",
+      "features": ["str"],
+      "hassos": null,
+      "homeassistant": "str",
+      "hostname": null,
+      "logging": "str",
+      "machine": "str",
+      "machine_id": "str",
+      "operating_system": null,
+      "state": "str",
+      "supervisor": "str",
+      "supported": "bool",
+      "supported_arch": ["str"],
+      "timezone": "str"
+    },
+    "jobs/info": {
+      "ignore_conditions": ["str"],
+      "jobs": []
+    },
+    "mounts": {
+      "default_backup_mount": null,
+      "mounts": []
+    },
+    "multicast/info": {
+      "enabled": "bool",
+      "update_available": "bool",
+      "version": null,
+      "version_latest": "str"
+    },
+    "network/info": {
+      "docker": {
+        "address": "str",
+        "dns": "str",
+        "gateway": "str",
+        "interface": "str"
+      },
+      "host_internet": null,
+      "interfaces": [
+        {
+          "connected": "bool",
+          "enabled": "bool",
+          "interface": "str",
+          "ipv4": {
+            "address": ["str"],
+            "gateway": "str",
+            "method": "str",
+            "nameservers": [],
+            "ready": "bool",
+            "route_metric": null
+          },
+          "ipv6": {
+            "addr_gen_mode": "str",
+            "address": ["str"],
+            "gateway": null,
+            "ip6_privacy": "str",
+            "method": "str",
+            "nameservers": [],
+            "ready": "bool",
+            "route_metric": null
+          },
+          "llmnr": "str",
+          "mac": "str",
+          "mdns": "str",
+          "primary": "bool",
+          "type": "str",
+          "vlan": {
+            "id": "int",
+            "parent": "str"
+          },
+          "wifi": null
+        }
+      ],
+      "supervisor_internet": "bool"
+    },
+    "network/interface/default/info": {
+      "connected": "bool",
+      "enabled": "bool",
+      "interface": "str",
+      "ipv4": {
+        "address": ["str"],
+        "gateway": "str",
+        "method": "str",
+        "nameservers": [],
+        "ready": "bool",
+        "route_metric": null
+      },
+      "ipv6": {
+        "addr_gen_mode": "str",
+        "address": ["str"],
+        "gateway": null,
+        "ip6_privacy": "str",
+        "method": "str",
+        "nameservers": [],
+        "ready": "bool",
+        "route_metric": null
+      },
+      "llmnr": "str",
+      "mac": "str",
+      "mdns": "str",
+      "primary": "bool",
+      "type": "str",
+      "vlan": {
+        "id": "int",
+        "parent": "str"
+      },
+      "wifi": null
+    },
+    "observer/info": {
+      "host": "str",
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str"
+    },
+    "observer/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    },
+    "os/info": {
+      "board": null,
+      "boot": null,
+      "boot_slots": {},
+      "data_disk": null,
+      "update_available": "bool",
+      "version": null,
+      "version_latest": null,
+      "version_pending": null
+    },
+    "resolution/info": {
+      "checks": [
+        {
+          "enabled": "bool",
+          "slug": "str"
+        }
+      ],
+      "issues": [
+        {
+          "context": "str",
+          "reference": null,
+          "reference_extra": null,
+          "type": "str",
+          "uuid": "str"
+        }
+      ],
+      "suggestions": [
+        {
+          "auto": "bool",
+          "context": "str",
+          "reference": null,
+          "reference_extra": null,
+          "type": "str",
+          "uuid": "str"
+        }
+      ],
+      "unhealthy": ["str"],
+      "unsupported": ["str"]
+    },
+    "security/info": {
+      "force_security": "bool",
+      "pwned": "bool"
+    },
+    "services": {
+      "services": [
+        {
+          "available": "bool",
+          "providers": [],
+          "slug": "str"
+        }
+      ]
+    },
+    "store": {
+      "addons": [
+        {
+          "advanced": "bool",
+          "arch": ["str"],
+          "available": "bool",
+          "build": "bool",
+          "description": "str",
+          "documentation": "bool",
+          "homeassistant": null,
+          "icon": "bool",
+          "installed": "bool",
+          "logo": "bool",
+          "name": "str",
+          "repository": "str",
+          "slug": "str",
+          "stage": "str",
+          "update_available": "bool",
+          "url": "str",
+          "version": null,
+          "version_latest": "str"
+        }
+      ],
+      "repositories": [
+        {
+          "maintainer": "str",
+          "name": "str",
+          "slug": "str",
+          "source": "str",
+          "url": "str"
+        }
+      ]
+    },
+    "store/addons": {
+      "addons": [
+        {
+          "advanced": "bool",
+          "arch": ["str"],
+          "available": "bool",
+          "build": "bool",
+          "description": "str",
+          "documentation": "bool",
+          "homeassistant": null,
+          "icon": "bool",
+          "installed": "bool",
+          "logo": "bool",
+          "name": "str",
+          "repository": "str",
+          "slug": "str",
+          "stage": "str",
+          "update_available": "bool",
+          "url": "str",
+          "version": null,
+          "version_latest": "str"
+        }
+      ]
+    },
+    "store/repositories": [
+      {
+        "maintainer": "str",
+        "name": "str",
+        "slug": "str",
+        "source": "str",
+        "url": "str"
+      }
+    ],
+    "supervisor/available_updates": {
+      "available_updates": []
+    },
+    "supervisor/info": {
+      "addons": [
+        {
+          "icon": "bool",
+          "name": "str",
+          "repository": "str",
+          "slug": "str",
+          "state": "str",
+          "update_available": "bool",
+          "version": "str",
+          "version_latest": "str"
+        }
+      ],
+      "addons_repositories": [
+        {
+          "name": "str",
+          "slug": "str"
+        }
+      ],
+      "arch": "str",
+      "auto_update": "bool",
+      "channel": "str",
+      "country": null,
+      "debug": "bool",
+      "debug_block": "bool",
+      "detect_blocking_io": "bool",
+      "diagnostics": null,
+      "feature_flags": {
+        "app_drop_net_raw": "bool",
+        "app_reduced_capabilities": "bool",
+        "supervisor_v2_api": "bool",
+        "supervisor_websocket_v2_api": "bool"
+      },
+      "healthy": "bool",
+      "ip_address": "str",
+      "logging": "str",
+      "supported": "bool",
+      "timezone": "str",
+      "update_available": "bool",
+      "version": "str",
+      "version_latest": "str",
+      "wait_boot": "int"
+    },
+    "supervisor/ping": {},
+    "supervisor/stats": {
+      "blk_read": "int",
+      "blk_write": "int",
+      "cpu_percent": "float",
+      "cpu_system_usage": "int",
+      "cpu_usage": "int",
+      "memory_limit": "int",
+      "memory_percent": "float",
+      "memory_usage": "int",
+      "network_rx": "int",
+      "network_tx": "int",
+      "online_cpus": "int"
+    }
+  },
+  "details": {
+    "default": {
+      "advanced": false,
+      "apparmor": "default",
+      "arch": ["aarch64", "amd64"],
+      "audio": false,
+      "audio_input": null,
+      "audio_output": null,
+      "auth_api": true,
+      "auto_update": false,
+      "available": true,
+      "boot": "auto",
+      "boot_config": "auto",
+      "build": true,
+      "changelog": false,
+      "description": "An app that does what the tests of the plugin need",
+      "detached": false,
+      "devices": ["/dev/null", "/dev/does-not-exist"],
+      "devicetree": false,
+      "discovery": ["wyoming"],
+      "dns": ["local-example.local.hass.io"],
+      "docker_api": false,
+      "documentation": false,
+      "full_access": false,
+      "gpio": false,
+      "hassio_api": true,
+      "hassio_role": "default",
+      "homeassistant": null,
+      "homeassistant_api": true,
+      "host_dbus": false,
+      "host_ipc": false,
+      "host_network": false,
+      "host_pid": false,
+      "host_uts": false,
+      "hostname": "local-example",
+      "icon": false,
+      "ingress": true,
+      "ingress_panel": false,
+      "ingress_port": 8099,
+      "kernel_modules": false,
+      "log_format": "plain",
+      "logo": false,
+      "long_description": null,
+      "machine": [],
+      "name": "Example",
+      "network": {
+        "80/tcp": 8080,
+        "81/tcp": null
+      },
+      "network_description": null,
+      "options": {
+        "crash": false,
+        "discovery": false,
+        "greeting": "Hello",
+        "ssl": false
+      },
+      "privileged": ["NET_ADMIN"],
+      "protected": true,
+      "rating": 6,
+      "repository": "local",
+      "schema": [
+        {
+          "name": "crash",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "discovery",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "greeting",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "ssl",
+          "required": true,
+          "type": "boolean"
+        }
+      ],
+      "services": ["mqtt:want", "mysql:want"],
+      "signed": false,
+      "slug": "local_example",
+      "stage": "stable",
+      "startup": "application",
+      "state": "started",
+      "stdin": true,
+      "system_managed": false,
+      "system_managed_config_entry": null,
+      "translations": {},
+      "uart": false,
+      "udev": false,
+      "update_available": false,
+      "url": "https://github.com/frenck/pytest-homeassistant-app",
+      "usb": false,
+      "version": "1.0.0",
+      "version_latest": "1.0.0",
+      "video": false,
+      "watchdog": false,
+      "webui": "http://[HOST]:8080/"
+    },
+    "manager": {
+      "advanced": false,
+      "apparmor": "default",
+      "arch": ["aarch64", "amd64"],
+      "audio": false,
+      "audio_input": null,
+      "audio_output": null,
+      "auth_api": true,
+      "auto_update": false,
+      "available": true,
+      "boot": "auto",
+      "boot_config": "auto",
+      "build": true,
+      "changelog": false,
+      "description": "An app that does what the tests of the plugin need",
+      "detached": false,
+      "devices": ["/dev/null", "/dev/does-not-exist"],
+      "devicetree": false,
+      "discovery": ["wyoming"],
+      "dns": ["local-example.local.hass.io"],
+      "docker_api": false,
+      "documentation": false,
+      "full_access": false,
+      "gpio": false,
+      "hassio_api": true,
+      "hassio_role": "manager",
+      "homeassistant": null,
+      "homeassistant_api": true,
+      "host_dbus": false,
+      "host_ipc": false,
+      "host_network": false,
+      "host_pid": false,
+      "host_uts": false,
+      "hostname": "local-example",
+      "icon": false,
+      "ingress": true,
+      "ingress_panel": false,
+      "ingress_port": 8099,
+      "kernel_modules": false,
+      "log_format": "plain",
+      "logo": false,
+      "long_description": null,
+      "machine": [],
+      "name": "Example",
+      "network": {
+        "80/tcp": 8080,
+        "81/tcp": null
+      },
+      "network_description": null,
+      "options": {
+        "crash": false,
+        "discovery": false,
+        "greeting": "Hello",
+        "ssl": false
+      },
+      "privileged": ["NET_ADMIN"],
+      "protected": true,
+      "rating": 5,
+      "repository": "local",
+      "schema": [
+        {
+          "name": "crash",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "discovery",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "greeting",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "ssl",
+          "required": true,
+          "type": "boolean"
+        }
+      ],
+      "services": ["mqtt:want", "mysql:want"],
+      "signed": false,
+      "slug": "local_example",
+      "stage": "stable",
+      "startup": "application",
+      "state": "started",
+      "stdin": true,
+      "system_managed": false,
+      "system_managed_config_entry": null,
+      "translations": {},
+      "uart": false,
+      "udev": false,
+      "update_available": false,
+      "url": "https://github.com/frenck/pytest-homeassistant-app",
+      "usb": false,
+      "version": "1.0.0",
+      "version_latest": "1.0.0",
+      "video": false,
+      "watchdog": false,
+      "webui": "http://[HOST]:8080/"
+    },
+    "no_hassio_api": {
+      "advanced": false,
+      "apparmor": "default",
+      "arch": ["aarch64", "amd64"],
+      "audio": false,
+      "audio_input": null,
+      "audio_output": null,
+      "auth_api": true,
+      "auto_update": false,
+      "available": true,
+      "boot": "auto",
+      "boot_config": "auto",
+      "build": true,
+      "changelog": false,
+      "description": "An app that does what the tests of the plugin need",
+      "detached": false,
+      "devices": ["/dev/null", "/dev/does-not-exist"],
+      "devicetree": false,
+      "discovery": ["wyoming"],
+      "dns": ["local-example.local.hass.io"],
+      "docker_api": false,
+      "documentation": false,
+      "full_access": false,
+      "gpio": false,
+      "hassio_api": false,
+      "hassio_role": "default",
+      "homeassistant": null,
+      "homeassistant_api": true,
+      "host_dbus": false,
+      "host_ipc": false,
+      "host_network": false,
+      "host_pid": false,
+      "host_uts": false,
+      "hostname": "local-example",
+      "icon": false,
+      "ingress": true,
+      "ingress_panel": false,
+      "ingress_port": 8099,
+      "kernel_modules": false,
+      "log_format": "plain",
+      "logo": false,
+      "long_description": null,
+      "machine": [],
+      "name": "Example",
+      "network": {
+        "80/tcp": 8080,
+        "81/tcp": null
+      },
+      "network_description": null,
+      "options": {
+        "crash": false,
+        "discovery": false,
+        "greeting": "Hello",
+        "ssl": false
+      },
+      "privileged": ["NET_ADMIN"],
+      "protected": true,
+      "rating": 6,
+      "repository": "local",
+      "schema": [
+        {
+          "name": "crash",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "discovery",
+          "required": true,
+          "type": "boolean"
+        },
+        {
+          "name": "greeting",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "ssl",
+          "required": true,
+          "type": "boolean"
+        }
+      ],
+      "services": ["mqtt:want", "mysql:want"],
+      "signed": false,
+      "slug": "local_example",
+      "stage": "stable",
+      "startup": "application",
+      "state": "started",
+      "stdin": true,
+      "system_managed": false,
+      "system_managed_config_entry": null,
+      "translations": {},
+      "uart": false,
+      "udev": false,
+      "update_available": false,
+      "url": "https://github.com/frenck/pytest-homeassistant-app",
+      "usb": false,
+      "version": "1.0.0",
+      "version_latest": "1.0.0",
+      "video": false,
+      "watchdog": false,
+      "webui": "http://[HOST]:8080/"
+    }
+  },
+  "statuses": {
+    "default": {
+      "addons": 403,
+      "addons/self/changelog": 200,
+      "addons/self/documentation": 200,
+      "addons/self/icon": 404,
+      "addons/self/info": 200,
+      "addons/self/options/config": 200,
+      "addons/self/stats": 200,
+      "addons/something/info": 404,
+      "apps": 403,
+      "audio/info": 200,
+      "audio/stats": 403,
+      "auth": 401,
+      "auth/list": 403,
+      "available_updates": 403,
+      "backups": 403,
+      "backups/info": 200,
+      "cli/info": 200,
+      "cli/stats": 403,
+      "core/info": 200,
+      "core/stats": 403,
+      "discovery": 401,
+      "discovery/something": 401,
+      "dns/info": 200,
+      "dns/stats": 403,
+      "docker/info": 200,
+      "docker/registries": 403,
+      "hardware/audio": 403,
+      "hardware/info": 200,
+      "homeassistant/info": 200,
+      "host/info": 200,
+      "host/services": 403,
+      "info": 200,
+      "ingress/panels": 403,
+      "jobs/info": 200,
+      "mounts": 403,
+      "multicast/info": 200,
+      "multicast/stats": 403,
+      "network/info": 200,
+      "network/interface/default/info": 200,
+      "network/interface/something/info": 404,
+      "observer/info": 200,
+      "observer/stats": 403,
+      "os/info": 200,
+      "resolution/info": 200,
+      "security/info": 200,
+      "services": 200,
+      "services/mqtt": 400,
+      "services/something": 404,
+      "something": 403,
+      "something/info": 404,
+      "store": 403,
+      "store/addons": 403,
+      "store/addons/self": 403,
+      "store/repositories": 403,
+      "supervisor/available_updates": 403,
+      "supervisor/info": 200,
+      "supervisor/ping": 200,
+      "supervisor/stats": 403,
+      "time/info": 404
+    },
+    "manager": {
+      "addons": 200,
+      "addons/self/changelog": 200,
+      "addons/self/documentation": 200,
+      "addons/self/icon": 404,
+      "addons/self/info": 200,
+      "addons/self/options/config": 200,
+      "addons/self/stats": 200,
+      "addons/something/info": 404,
+      "apps": 403,
+      "audio/info": 200,
+      "audio/stats": 200,
+      "auth": 401,
+      "auth/list": 403,
+      "available_updates": 200,
+      "backups": 200,
+      "backups/info": 200,
+      "cli/info": 200,
+      "cli/stats": 200,
+      "core/info": 200,
+      "core/stats": 200,
+      "discovery": 401,
+      "discovery/something": 401,
+      "dns/info": 200,
+      "dns/stats": 200,
+      "docker/info": 200,
+      "docker/registries": 200,
+      "hardware/audio": 200,
+      "hardware/info": 200,
+      "homeassistant/info": 200,
+      "host/info": 200,
+      "host/services": 200,
+      "info": 200,
+      "ingress/panels": 403,
+      "jobs/info": 200,
+      "mounts": 200,
+      "multicast/info": 200,
+      "multicast/stats": 400,
+      "network/info": 200,
+      "network/interface/default/info": 200,
+      "network/interface/something/info": 404,
+      "observer/info": 200,
+      "observer/stats": 200,
+      "os/info": 200,
+      "resolution/info": 200,
+      "security/info": 200,
+      "services": 200,
+      "services/mqtt": 400,
+      "services/something": 404,
+      "something": 403,
+      "something/info": 404,
+      "store": 200,
+      "store/addons": 200,
+      "store/addons/self": 404,
+      "store/repositories": 200,
+      "supervisor/available_updates": 200,
+      "supervisor/info": 200,
+      "supervisor/ping": 200,
+      "supervisor/stats": 200,
+      "time/info": 404
+    },
+    "no_hassio_api": {
+      "addons": 403,
+      "addons/self/changelog": 200,
+      "addons/self/documentation": 200,
+      "addons/self/icon": 404,
+      "addons/self/info": 200,
+      "addons/self/options/config": 200,
+      "addons/self/stats": 200,
+      "addons/something/info": 403,
+      "apps": 403,
+      "audio/info": 403,
+      "audio/stats": 403,
+      "auth": 401,
+      "auth/list": 403,
+      "available_updates": 403,
+      "backups": 403,
+      "backups/info": 403,
+      "cli/info": 403,
+      "cli/stats": 403,
+      "core/info": 403,
+      "core/stats": 403,
+      "discovery": 401,
+      "discovery/something": 401,
+      "dns/info": 403,
+      "dns/stats": 403,
+      "docker/info": 403,
+      "docker/registries": 403,
+      "hardware/audio": 403,
+      "hardware/info": 403,
+      "homeassistant/info": 403,
+      "host/info": 403,
+      "host/services": 403,
+      "info": 200,
+      "ingress/panels": 403,
+      "jobs/info": 403,
+      "mounts": 403,
+      "multicast/info": 403,
+      "multicast/stats": 403,
+      "network/info": 403,
+      "network/interface/default/info": 403,
+      "network/interface/something/info": 403,
+      "observer/info": 403,
+      "observer/stats": 403,
+      "os/info": 403,
+      "resolution/info": 403,
+      "security/info": 403,
+      "services": 200,
+      "services/mqtt": 400,
+      "services/something": 404,
+      "something": 403,
+      "something/info": 403,
+      "store": 403,
+      "store/addons": 403,
+      "store/addons/self": 403,
+      "store/repositories": 403,
+      "supervisor/available_updates": 403,
+      "supervisor/info": 403,
+      "supervisor/ping": 200,
+      "supervisor/stats": 403,
+      "time/info": 403
+    }
+  }
+}

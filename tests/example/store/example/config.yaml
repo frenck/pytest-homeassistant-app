@@ -1,0 +1,31 @@
+---
+# What users have now: an older version, with another option and fewer folders.
+# The image is the one that was just built, as it can run with both.
+name: Example
+version: latest
+slug: example
+description: An app that does what the tests of the plugin need
+image: pytest-homeassistant-app-example
+arch:
+  - aarch64
+  - amd64
+init: false
+ingress: true
+hassio_api: true
+map:
+  # It's in another place in the new version
+  - type: share
+    path: /old-share
+    read_only: false
+ports:
+  80/tcp: 8080
+options:
+  crash: false
+  discovery: false
+  ssl: false
+  welcome: Hello
+schema:
+  crash: bool
+  discovery: bool
+  ssl: bool
+  welcome: str
