@@ -1,4 +1,4 @@
-"""Test Home Assistant apps with pytest."""
+"""Test Home Assistant Apps with pytest."""
 
 from .access import Access, check_access, check_ingress_port, check_watchdog
 from .app import App

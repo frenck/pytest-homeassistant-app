@@ -1,6 +1,6 @@
 ---
-name: Test a Home Assistant app
-description: Start your Home Assistant app and test it, also in a real Home Assistant
+name: Test a Home Assistant App
+description: Start your Home Assistant App and test it, also in a real Home Assistant
 author: Franck Nijhof
 branding:
   color: blue
