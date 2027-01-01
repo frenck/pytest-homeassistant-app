@@ -52,7 +52,7 @@ TELL_AFTER = 10
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Add the options to choose the app and the Supervisor."""
-    group = parser.getgroup("homeassistant-app", "Home Assistant apps")
+    group = parser.getgroup("homeassistant-app", "Home Assistant Apps")
     group.addoption(
         "--app",
         type=Path,

@@ -1,6 +1,6 @@
-# Testing a Home Assistant app
+# Testing a Home Assistant App
 
-This is everything there is to know to write tests for a Home Assistant app
+This is everything there is to know to write tests for a Home Assistant App
 (formerly known as an add-on) with `pytest-homeassistant-app`. It comes with the
 package, so it always describes the version you have:
 

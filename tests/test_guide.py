@@ -57,7 +57,7 @@ def test_describes_every_option(pytester: pytest.Pytester) -> None:
     """All options are in the guide."""
     pytester.makeini("[pytest]")
     text = pytester.runpytest("--help").stdout.str()
-    options = re.search(r"Home Assistant apps:\n(.*?)\n\n", text, re.DOTALL)
+    options = re.search(r"Home Assistant Apps:\n(.*?)\n\n", text, re.DOTALL)
     assert options
     names = re.findall(r"^\s+(--[a-z-]+)", options[1], re.MULTILINE)
     assert len(names) == 7

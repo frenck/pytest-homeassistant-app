@@ -9,7 +9,7 @@ If you are here to _test an app_ with this plugin, read
 
 ## What this project is
 
-A pytest plugin to test Home Assistant apps (formerly known as add-ons). It starts
+A pytest plugin to test Home Assistant Apps (formerly known as add-ons). It starts
 an app in a container and gives tests what they need to use it from the outside. It
 does that in two ways, with the same tests:
 

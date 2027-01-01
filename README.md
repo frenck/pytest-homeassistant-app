@@ -1,10 +1,10 @@
-# Test Home Assistant apps with pytest
+# Test Home Assistant Apps with pytest
 
 [![Project Stage][project-stage-shield]][project-stage]
 [![License][license-shield]](LICENSE.md)
 [![Tests][tests-shield]][tests]
 
-A pytest plugin that starts your Home Assistant app (formerly known as an add-on)
+A pytest plugin that starts your Home Assistant App (formerly known as an add-on)
 and tests it like it's used: through Ingress, on its ports, and with the Supervisor
 and Home Assistant around it.
 
