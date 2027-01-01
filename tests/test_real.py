@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, Mock
 
 import aiodocker
+import meteorjson
 import pytest
 import yaml
 from aiohasupervisor import (
@@ -20,6 +21,7 @@ from aiohasupervisor import (
     SupervisorTimeoutError,
 )
 from aiohasupervisor.models import AddonBoot, AddonState, SupervisorState
+from aiohasupervisor.models.base import DataClassORJSONMixin
 
 from builders import make_config, make_setup
 from pytest_homeassistant_app.real import supervisor as real
@@ -655,3 +657,9 @@ async def test_tells_why_options_are_refused(
     supervisor._api.addons.set_addon_options.side_effect = error
     with pytest.raises(pytest.fail.Exception, match="options: expected int"):
         await app.control.change_options({"one": "two"})
+
+
+def test_does_not_use_orjson() -> None:
+    """It has vulnerabilities, and the client of the Supervisor reads answers with it."""
+    builder = DataClassORJSONMixin._DataClassORJSONMixin__mashumaro_builder_params
+    assert builder["unpacker"]["decoder"] is meteorjson.loads
