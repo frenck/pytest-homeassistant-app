@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import os
 import signal
@@ -65,7 +66,7 @@ async def handle_home(request: web.Request) -> web.Response:
     """Show the greeting, and where the app thinks it is."""
     if SICK.exists():
         return web.Response(status=500)
-    path = request.headers.get("X-Forwarded-Prefix", "")
+    path = html.escape(request.headers.get("X-Forwarded-Prefix", ""))
     return web.Response(
         text=PAGE.format(greeting=OPTIONS["greeting"], path=path),
         content_type="text/html",

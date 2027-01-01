@@ -146,8 +146,9 @@ async def _pass_on(
         ):
             return await _connect(request, session, url, headers)
         return await _request(request, session, url, headers, body, is_last=is_last)
-    except ClientError as err:
-        return web.Response(status=502, text=f"502: Bad Gateway ({err})")
+    except ClientError:
+        # The real ones don't tell what is wrong either
+        return web.Response(status=502, text="502: Bad Gateway")
 
 
 async def _request(  # noqa: PLR0913
