@@ -383,3 +383,4 @@ async def test_reports_an_app_that_is_gone(ingress: Client, server: Server) -> N
     await server.change_app(ingress_port=1)
     response = await ingress.get("/")
     assert response.status == 502
+    assert response.text == "502: Bad Gateway"
