@@ -11,6 +11,8 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 import aiohttp
 import pytest
 
+from .http import leave_out_default_port
+
 if TYPE_CHECKING:
     from .http import Client, Response
 
@@ -124,7 +126,7 @@ async def check_page(
     seen: set[str] = set()
     problems = []
     while todo:
-        url = urldefrag(todo.pop(0)).url
+        url = leave_out_default_port(urldefrag(todo.pop(0)).url)
         site = sites.get(urlsplit(url)[:2])
         if url in seen or not site:
             continue

@@ -14,7 +14,7 @@ from aiohttp.test_utils import TestServer
 
 from builders import make_response
 from pytest_homeassistant_app import Client
-from pytest_homeassistant_app.http import MAX_ERRORS
+from pytest_homeassistant_app.http import MAX_ERRORS, leave_out_default_port
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -212,9 +212,11 @@ def test_describes_a_response() -> None:
 @pytest.mark.parametrize(
     ("url", "root", "start"),
     [
-        ("http://app:80/admin", "http://app:80", "/"),
+        ("http://app:80/admin", "http://app", "/"),
+        ("http://app/admin", "http://app", "/"),
         ("http://app:81/admin?x=1", "http://app:81", "/admin?x=1"),
         ("https://app:80/", "https://app:80", "/"),
+        ("https://app:443/", "https://app", "/"),
     ],
 )
 def test_follows_the_app_to_another_port(url: str, root: str, start: str) -> None:
@@ -222,6 +224,33 @@ def test_follows_the_app_to_another_port(url: str, root: str, start: str) -> Non
     client = Client("http://app:80").follow(url)
     assert client
     assert (client.root, client.url, client.start) == (root, root, start)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("http://app:80/x?y=:80", "http://app/x?y=:80"),
+        ("https://app:443", "https://app"),
+        ("http://app:8080/", "http://app:8080/"),
+        ("http://app:443/", "http://app:443/"),
+        ("http://[::1]:80/", "http://[::1]/"),
+        ("http://[fe80::80]/", "http://[fe80::80]/"),
+        ("data:image/png;base64,AAAA", "data:image/png;base64,AAAA"),
+    ],
+)
+def test_leaves_out_the_default_port(url: str, expected: str) -> None:
+    """The address of a response doesn't have it, and it's the same place."""
+    assert leave_out_default_port(url) == expected
+
+
+def test_finds_complete_addresses() -> None:
+    """A page can have these, with the port or without it."""
+    client = Client("http://app:80")
+    for path in ("/x", "http://app/x", "http://app:80/x"):
+        assert client._find_url(path) == "http://app/x"
+    assert (
+        client._find_url("/go?to=http://app:80/") == "http://app/go?to=http://app:80/"
+    )
 
 
 def test_keeps_its_headers_to_itself() -> None:

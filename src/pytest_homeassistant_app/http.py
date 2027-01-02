@@ -31,6 +31,13 @@ SHOWN_CHARACTERS = 500
 INVISIBLE = {"noscript", "script", "style", "template", "title"}
 
 
+def leave_out_default_port(url: str) -> str:
+    """Return an address like a response has it, so these can be compared."""
+    parts = urlsplit(url)
+    default = {"http": ":80", "https": ":443"}.get(parts.scheme, "")
+    return parts._replace(netloc=parts.netloc.removesuffix(default)).geturl()
+
+
 class _Reader(HTMLParser):
     """Finds the text that people see on a page."""
 
@@ -132,7 +139,7 @@ class Client:
         start: str = "/",
     ) -> None:
         """Remember where the app is, and how to talk to it."""
-        self.url = url
+        self.url = url = leave_out_default_port(url)
         # The page that users get first
         self.start = start
         # Everything of the app has to be below this. With Ingress, anything else on the
@@ -166,6 +173,7 @@ class Client:
         The app can send people to another one of its ports, which starts at that page then.
         On another host, it's not the app anymore.
         """
+        url = leave_out_default_port(url)
         here, there = urlsplit(self.url), urlsplit(url)
         if there.hostname != here.hostname:
             return None
@@ -188,7 +196,8 @@ class Client:
 
     def _find_url(self, path: str) -> str:
         """Return the complete address of something in the app."""
-        return path if path.startswith(f"{self.root}/") else f"{self.url}{path}"
+        url = leave_out_default_port(path)
+        return url if url.startswith(f"{self.root}/") else f"{self.url}{path}"
 
     def _arguments(
         self, headers: dict[str, str] | None, auth: tuple[str, str] | None
