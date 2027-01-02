@@ -180,6 +180,13 @@ class AppConfig:
         return dict(self.cleaned.get("options", {}))
 
     @property
+    def has_ssl_option(self) -> bool:
+        """Whether users can turn SSL on and off, with an option called `ssl`."""
+        schema = self.cleaned.get("schema")
+        kind = schema.get("ssl") if isinstance(schema, dict) else None
+        return kind in ("bool", "bool?")
+
+    @property
     def ports(self) -> dict[str, int | None]:
         """The ports by their number in the app, and what they are published as."""
         return complete_ports(self.cleaned.get("ports", {}))

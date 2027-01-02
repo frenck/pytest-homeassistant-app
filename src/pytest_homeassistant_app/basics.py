@@ -11,12 +11,14 @@ Or add them to your own:
 
 from __future__ import annotations
 
+from itertools import count
 from typing import TYPE_CHECKING
 
 import pytest
 
 from .access import check_access, check_ingress_port, check_watchdog
 from .config import RUNS_ONCE
+from .direct import check_direct_access
 from .pages import check_page
 
 if TYPE_CHECKING:
@@ -25,8 +27,13 @@ if TYPE_CHECKING:
     from .config import AppConfig
     from .http import Client
     from .start import StartApp
+    from .supervisor import Supervisor
+
+# Ports that are off by default are published from here, as others can be in use
+FIRST_PORT = 18000
 
 __all__ = [
+    "test_direct_access",
     "test_has_what_it_asks_for",
     "test_ingress",
     "test_ingress_port_is_private",
@@ -109,6 +116,32 @@ async def test_uses_its_ports(shared_app: App) -> None:
         pytest.skip("This app does not publish any ports by default")
     problems = await shared_app.find_unused_ports()
     assert not problems, "\n".join(problems.values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ssl", [False, True], ids=["without_ssl", "with_ssl"])
+async def test_direct_access(
+    app_config: AppConfig, start_app: StartApp, supervisor: Supervisor, *, ssl: bool
+) -> None:
+    """The app works without Ingress, also on the ports that are off by default."""
+    if app_config.startup == RUNS_ONCE:
+        pytest.skip("This app stops by itself, so nobody can use its ports")
+    ports = {n: p for n, p in app_config.ports.items() if n.endswith("/tcp")}
+    if not ports:
+        pytest.skip("This app has no ports for this")
+    has_ssl = app_config.has_ssl_option
+    if ssl and not has_ssl:
+        pytest.skip("This app does not have an option called `ssl`")
+    numbers = (n for n in count(FIRST_PORT) if n not in ports.values())
+    added: dict[str, int | None] = {
+        name: next(numbers) for name, port in ports.items() if port is None
+    }
+    if not has_ssl and not added and not app_config.host_network:
+        pytest.skip("This app has all of its ports on by default, as in other tests")
+
+    app = await start_app(ports=added, options={"ssl": ssl} if has_ssl else {})
+    await app.wait_until_ready()
+    await check_direct_access(supervisor, app)
 
 
 @pytest.mark.asyncio

@@ -32,6 +32,7 @@ does that in two ways, with the same tests:
 | `src/pytest_homeassistant_app/http.py`          | A client for the app, for Ingress and its ports                                           |
 | `src/pytest_homeassistant_app/browser.py`       | Opens pages in a real browser                                                             |
 | `src/pytest_homeassistant_app/pages.py`         | Checks if everything that a page links to loads                                           |
+| `src/pytest_homeassistant_app/direct.py`        | Checks if an app can be used on its own ports                                             |
 | `src/pytest_homeassistant_app/access.py`        | Finds out what an app really has access to                                                |
 | `src/pytest_homeassistant_app/config.py`        | Finds and reads the `config.yaml` of an app                                               |
 | `src/pytest_homeassistant_app/validation.py`    | Checks that `config.yaml` the way the Supervisor does                                     |

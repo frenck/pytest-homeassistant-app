@@ -186,3 +186,19 @@ def test_has_ports_without_a_protocol() -> None:
     ports = {"80/tcp": 8080, "81/tcp": 81, "53/udp": None}
     assert config.ports == ports
     assert config.shorten_ports(ports) == config.data["ports"]
+
+
+@pytest.mark.parametrize(
+    ("schema", "expected"),
+    [
+        ({"ssl": "bool"}, True),
+        ({"ssl": "bool?"}, True),
+        ({"ssl": "str"}, False),
+        ({"ssl": {"on": "bool"}}, False),
+        ({}, False),
+        (False, False),
+    ],
+)
+def test_knows_if_ssl_is_an_option(schema: Any, *, expected: bool) -> None:
+    """It can be called the same, and be something else."""
+    assert make_config(schema=schema).has_ssl_option == expected

@@ -4,6 +4,7 @@ from .access import Access, check_access, check_ingress_port, check_watchdog
 from .app import App
 from .browser import OpenPage
 from .config import AppConfig
+from .direct import check_direct_access
 from .helpers import check_login, wait_until
 from .homeassistant import (
     ConfigEntry,
@@ -39,6 +40,7 @@ __all__ = [
     "State",
     "Supervisor",
     "check_access",
+    "check_direct_access",
     "check_ingress_port",
     "check_login",
     "check_page",

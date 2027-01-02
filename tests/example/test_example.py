@@ -14,6 +14,7 @@ import pytest
 
 from pytest_homeassistant_app import check_login, plugin, wait_until
 from pytest_homeassistant_app.basics import (  # noqa: F401
+    test_direct_access,
     test_has_what_it_asks_for,
     test_ingress,
     test_ingress_port_is_private,
