@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 HOST = "127.0.0.1"
+# Nothing listens there, like on a port that is only inside the app
+NOWHERE = f"http://{HOST}:1/"
 LOGIN = encode_basic_auth(*module.LOGIN)
 ASK = {"WWW-Authenticate": 'Basic realm="Home Assistant"'}
 
@@ -34,8 +36,7 @@ async def handle(request: web.Request) -> web.StreamResponse:
     if path == "/loop":
         raise web.HTTPFound("/loop")
     if path == "/inside":
-        # Nothing listens on this port, like on the one that is only inside the app
-        raise web.HTTPFound(request.url.with_port(1))
+        raise web.HTTPFound(NOWHERE)
     if path == "/short":
         response = web.StreamResponse(headers={"Content-Length": "9"})
         await response.prepare(request)
