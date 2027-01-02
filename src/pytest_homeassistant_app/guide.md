@@ -63,6 +63,8 @@ The import of the basics adds these tests, which every app should pass:
 - `test_starts_and_stops`: it gets ready, which includes its health check, and stops with exit code 0.
 - `test_has_what_it_asks_for`: it really has the folders, privileges and parts of the
   host that are in its `config.yaml`.
+- `test_direct_access`: it works without Ingress, on [its own ports](#its-own-ports). That
+  includes those that are off by default, and it runs with the `ssl` option off and on.
 - `test_ingress`: its page opens through Ingress, with all scripts, styles and images that
   it links to.
 - `test_ingress_port_is_private`: only Home Assistant gets an answer on the port for Ingress,
@@ -398,6 +400,7 @@ An image that isn't there yet is downloaded.
 | `webui`                              | A client for the button to open the web interface, so for the `webui` of its configuration.     |
 | `address("53/udp")`                  | The host and number of a published port, for anything else than HTTP.                           |
 | `await find_unused_ports()`          | Returns the ports that nothing listens on, or only for the app itself, with the reason.         |
+| `await find_ports_without_ipv6()`    | Returns the ports that are only there for IPv4, if it uses the network of the host.             |
 | `await logs()`                       | Everything it logged since it started the last time.                                            |
 | `await wait_for_log("text")`         | Waits until it logs something, `times=2` for the second time since it started.                  |
 | `await wait_for_exit()`              | Waits until it stops by itself, and returns the exit code.                                      |
@@ -512,6 +515,41 @@ The Supervisor remembers that of each user, so use another name for someone who 
 Nobody else may use the port for Ingress, as the app does not ask for a login there.
 `await check_ingress_port(app)` tests that, which is one of the basics.
 
+### Its own ports
+
+An app with Ingress often has a port as well, for people who want to open it without Home
+Assistant. That is off by default, so it's easy to miss when it breaks. One of the basics turns
+all of these ports on, with other numbers than they have in the app, and then uses
+`check_direct_access`. You can use that for other options as well:
+
+```python
+import pytest
+from pytest_homeassistant_app import App, Supervisor, check_direct_access
+
+
+@pytest.mark.app(ports={"80": 18000}, options={"ssl": True, "theme": "dark"})
+async def test_has_a_dark_theme(app: App, supervisor: Supervisor) -> None:
+    """The port works with the other theme."""
+    await check_direct_access(supervisor, app)
+```
+
+It fails if:
+
+- A port gives a server error, a page that [misses something](#pages), or a redirect that goes
+  nowhere. Like one with the number that the port has inside the app.
+- It asks for a login with `auth_api: true` in the `config.yaml`, and lets in others than the
+  users of Home Assistant.
+- The app has an option called `ssl`, and nothing listens on any of its ports. Or that option is
+  on, and none of the ports uses the certificate of the user.
+- The app uses the network of the host, and a port is only there for IPv4.
+
+A port that isn't a web server is fine, and so is a page that the app refuses to show. Without an
+option called `ssl`, all ports may be closed, as they can depend on something else. And an app
+that doesn't ask for a login at all can be right, so test with [`check_login`](#the-supervisor)
+that yours does.
+
+The basic test leaves a port off if `app_defaults` has `None` for it.
+
 ### When an app is ready
 
 An app is ready when its health check is happy, Ingress answers, and something listens on all of
@@ -543,6 +581,8 @@ async def test_has_working_settings(shared_app: App) -> None:
     """The settings have all of their scripts and styles."""
     await check_page(shared_app.ingress, "/settings")
 ```
+
+For a page that needs a login with basic authentication, use `auth=("me", "secret")`.
 
 To see what scripts do, open it in a real browser. That needs another package:
 

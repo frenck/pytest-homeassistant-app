@@ -497,3 +497,17 @@ async def test_has_other_users() -> None:
 def _raise(error: BaseException) -> None:
     """Raise something, where only an expression fits."""
     raise error
+
+
+async def test_tells_which_ports_have_no_ipv6(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without the network of the host, Docker takes care of that."""
+    numbers = {"80/tcp": 8080, "81/tcp": 8181, "53/udp": 8080}
+    monkeypatch.setattr(
+        app_module, "find_ipv4_only_ports", AsyncMock(return_value={8080})
+    )
+    app = make_app(ports=numbers)
+    assert await app.find_ports_without_ipv6() == {}
+    app = make_app(ports=numbers, host_network=True)
+    app.control.find_port_inside = Mock(side_effect=numbers.get)
+    found = await app.find_ports_without_ipv6()
+    assert found == {"80/tcp": "The app listens on port 80/tcp, but not for IPv6"}

@@ -16,7 +16,12 @@ import aiodocker
 import aiohttp
 import pytest
 
-from .access import Access, find_listening_ports, read_access
+from .access import (
+    Access,
+    find_ipv4_only_ports,
+    find_listening_ports,
+    read_access,
+)
 from .config import RUNS_ONCE
 from .docker import run_command, run_command_raw
 from .helpers import wait_until
@@ -586,6 +591,21 @@ class App:
                     f"The app listens on port {name}, but only for itself (localhost)"
                 )
         return problems
+
+    async def find_ports_without_ipv6(self) -> dict[str, str]:
+        """Return published TCP ports that can only be used with IPv4, with the reason.
+
+        This is for an app on the network of the host. For any other app, Docker makes its
+        ports available for both.
+        """
+        if not self.config.host_network:
+            return {}
+        numbers = await find_ipv4_only_ports(self._container)
+        return {
+            name: f"The app listens on port {name}, but not for IPv6"
+            for name in self._ports
+            if name.endswith("/tcp") and self.control.find_port_inside(name) in numbers
+        }
 
     async def _fail_stopped(self, hint: str = "") -> NoReturn:
         """Fail because the app has stopped."""

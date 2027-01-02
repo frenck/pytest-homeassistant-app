@@ -240,3 +240,30 @@ async def test_finds_folders_with_a_space(run: AsyncMock) -> None:
     run.return_value = (0, OUTPUT.replace("/frozen", "/my\\040files"))
     access = await module.read_access(Mock())
     assert "/my files" in access.mounts
+
+
+@pytest.mark.parametrize(
+    ("interfaces", "expected"),
+    [
+        ("00000000000000000000000000000001 01 80 10 80       lo\n", {80}),
+        ("", set()),
+        ("cat: can't open '/proc/net/if_inet6': No such file or directory", set()),
+    ],
+)
+async def test_finds_ports_without_ipv6(
+    run: AsyncMock, interfaces: str, expected: set[int]
+) -> None:
+    """A machine can have no IPv6 at all, and then there is nothing to miss."""
+    connections = [
+        # Only for IPv4, and for both
+        "0: 00000000:0050 00000000:0000 0A",
+        "0: 00000000000000000000000000000000:0051 00000000:0000 0A",
+        # For both as well, with one for each
+        "0: 00000000:0052 00000000:0000 0A",
+        "0: 00000000000000000000000000000000:0052 00000000:0000 0A",
+        # On one network, and a connection that is open
+        "0: 0100007F:0053 00000000:0000 0A",
+        "0: 00000000:0054 00000000:0000 01",
+    ]
+    run.side_effect = [(0, interfaces), (0, "\n".join(connections))]
+    assert await module.find_ipv4_only_ports(Mock()) == expected

@@ -12,6 +12,8 @@ import pytest
 from .docker import run_command
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from aiodocker.containers import DockerContainer
 
     from .app import App
@@ -68,6 +70,8 @@ ESCAPED = re.compile(r"\\([0-7]{3})")
 
 # How the kernel writes this in the list of connections
 LISTENING = {"tcp": "0A", "udp": "07"}
+# And how many characters an address has there
+IPV4, IPV6 = 8, 32
 
 # Of the process itself, as the first one is not of the app if it sees all of the host
 SCRIPT = """
@@ -156,14 +160,38 @@ async def find_listening_ports(
     command = ["cat", f"/proc/net/{protocol}", f"/proc/net/{protocol}6"]
     _, output = await run_command(container, command)
     ports: dict[int, bool] = {}
+    for address, port in _find_listening(output, protocol):
+        ports[port] = ports.get(port, False) or not _is_loopback(address)
+    return ports
+
+
+async def find_ipv4_only_ports(container: DockerContainer) -> set[int]:
+    """Return the TCP ports that others can use with IPv4, but not with IPv6.
+
+    There are none if the container has no IPv6 itself. A port of only one network doesn't
+    count either, as that is a choice.
+    """
+    _, interfaces = await run_command(container, ["cat", "/proc/net/if_inet6"])
+    # Each line starts with an address, and it's an error if there is no such file
+    if not re.match(r"[0-9a-f]{32} ", interfaces):
+        return set()
+    _, output = await run_command(container, ["cat", "/proc/net/tcp", "/proc/net/tcp6"])
+    ports: dict[int, set[int]] = {IPV4: set(), IPV6: set()}
+    for address, port in _find_listening(output, "tcp"):
+        # Only zeros is every address. With IPv6, that is for IPv4 as well.
+        if not address.strip("0"):
+            ports[len(address)].add(port)
+    return ports[IPV4] - ports[IPV6]
+
+
+def _find_listening(output: str, protocol: str) -> Iterator[tuple[str, int]]:
+    """Read which addresses and ports something listens on, from the files of the kernel."""
     for line in output.splitlines():
         # Like: 0: 00000000:0050 00000000:0000 0A
         fields = line.split()
         if len(fields) > 3 and fields[3] == LISTENING[protocol]:
             address, _, port = fields[1].partition(":")
-            number = int(port, 16)
-            ports[number] = ports.get(number, False) or not _is_loopback(address)
-    return ports
+            yield address, int(port, 16)
 
 
 def _is_loopback(address: str) -> bool:

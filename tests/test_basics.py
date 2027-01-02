@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from builders import make_config, make_response
-from pytest_homeassistant_app import Client, Response, basics
+from pytest_homeassistant_app import AppDefaults, Client, Response, basics
 
 CONFIG = {"ports": {"80/tcp": 8080}, "webui": "http://[HOST]:[PORT:80]"}
 
@@ -129,3 +129,84 @@ async def test_does_not_look_inside_an_app_that_stops(app: Mock) -> None:
     app.config = make_config(startup="once")
     with pytest.raises(pytest.skip.Exception, match="stops by itself"):
         await basics.test_has_what_it_asks_for(app)
+
+
+@pytest.mark.parametrize(
+    ("data", "ssl", "reason"),
+    [
+        ({"ports": {"80/tcp": None}, "startup": "once"}, False, "stops by itself"),
+        ({"ports": {"53/udp": None}}, False, "has no ports for this"),
+        ({"ports": {"80/tcp": None}}, True, "does not have an option called `ssl`"),
+        ({"ports": {"80/tcp": 80}}, False, "all of its ports on by default"),
+    ],
+)
+async def test_has_nothing_to_turn_on(
+    data: dict[str, Any], reason: str, *, ssl: bool
+) -> None:
+    """Starting the app again takes time, so there has to be a reason."""
+    start_app = AsyncMock()
+    with pytest.raises(pytest.skip.Exception, match=reason):
+        await basics.test_direct_access(
+            make_config(**data), {}, start_app, Mock(), ssl=ssl
+        )
+    start_app.assert_not_awaited()
+
+
+async def test_leaves_ports_off_that_are_off_for_a_reason() -> None:
+    """They can need more than a number, which the developer of the app knows."""
+    start_app = AsyncMock()
+    data: dict[str, Any] = {"ports": {"80/tcp": None, "81/tcp": 81}}
+    defaults: AppDefaults = {"ports": {"80": None}}
+    with pytest.raises(pytest.skip.Exception, match="all of its ports on by default"):
+        await basics.test_direct_access(
+            make_config(**data), defaults, start_app, Mock(), ssl=False
+        )
+    defaults = {"ports": {"80": None, "81/tcp": None}}
+    with pytest.raises(pytest.skip.Exception, match="turns all of these ports off"):
+        await basics.test_direct_access(
+            make_config(**data), defaults, start_app, Mock(), ssl=False
+        )
+    start_app.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("data", "ssl", "arguments"),
+    [
+        (
+            {"ports": {"80/tcp": None, "81/tcp": 18000, "18001/tcp": None}},
+            False,
+            {"ports": {"80/tcp": 18003, "18001/tcp": 18004}, "options": {}},
+        ),
+        (
+            {"ports": {"80/tcp": 80}, "options": {"ssl": False}},
+            True,
+            {"ports": {}, "options": {"ssl": True}},
+        ),
+        (
+            {"ports": {"80/tcp": 80}, "host_network": True},
+            False,
+            {"ports": {}, "options": {}},
+        ),
+    ],
+)
+async def test_turns_ports_and_ssl_on(
+    monkeypatch: pytest.MonkeyPatch,
+    data: dict[str, Any],
+    arguments: dict[str, Any],
+    *,
+    ssl: bool,
+) -> None:
+    """What is off by default is easy to miss when it breaks."""
+    check = AsyncMock()
+    monkeypatch.setattr(basics, "check_direct_access", check)
+    if "options" in data:
+        data = {**data, "schema": {"ssl": "bool"}}
+    start_app, supervisor = AsyncMock(), Mock()
+    defaults: AppDefaults = {"ports": {"80/tcp": 18002}}
+    await basics.test_direct_access(
+        make_config(**data), defaults, start_app, supervisor, ssl=ssl
+    )
+    start_app.assert_awaited_once_with(**arguments)
+    app = start_app.return_value
+    app.wait_until_ready.assert_awaited_once_with()
+    check.assert_awaited_once_with(supervisor, app)

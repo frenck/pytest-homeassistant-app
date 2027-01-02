@@ -38,6 +38,7 @@ INTERNAL = {
     "Client.browser_url",
     "Client.cookies",
     "Client.errors",
+    "Client.follow",
     "Client.headers",
     "Client.root",
     "Client.start",
