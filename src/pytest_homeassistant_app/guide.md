@@ -548,6 +548,8 @@ option called `ssl`, all ports may be closed, as they can depend on something el
 that doesn't ask for a login at all can be right, so test with [`check_login`](#the-supervisor)
 that yours does.
 
+The basic test leaves a port off if `app_defaults` has `None` for it.
+
 ### When an app is ready
 
 An app is ready when its health check is happy, Ingress answers, and something listens on all of

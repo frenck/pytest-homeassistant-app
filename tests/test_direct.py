@@ -23,7 +23,8 @@ if TYPE_CHECKING:
 HOST = "127.0.0.1"
 # Nothing listens there, like on a port that is only inside the app
 NOWHERE = f"http://{HOST}:1/"
-LOGIN = encode_basic_auth(*module.LOGIN)
+LOGINS = [encode_basic_auth(f"port-{x}", module.PASSWORD) for x in (80, 81, 82)]
+AWAY = web.AppKey("AWAY", str)
 ASK = {"WWW-Authenticate": 'Basic realm="Home Assistant"'}
 
 
@@ -37,6 +38,8 @@ async def handle(request: web.Request) -> web.StreamResponse:
         raise web.HTTPFound("/loop")
     if path == "/inside":
         raise web.HTTPFound(NOWHERE)
+    if path == "/away":
+        raise web.HTTPFound(request.app[AWAY])
     if path == "/short":
         response = web.StreamResponse(headers={"Content-Length": "9"})
         await response.prepare(request)
@@ -45,7 +48,7 @@ async def handle(request: web.Request) -> web.StreamResponse:
         return response
     if path == "/to-login":
         raise web.HTTPFound("/login")
-    if path.startswith("/login") and user != LOGIN:
+    if path.startswith("/login") and user not in LOGINS:
         return web.Response(status=401, headers=ASK)
     if path == "/anyone" and not user:
         return web.Response(status=401, headers=ASK)
@@ -61,6 +64,9 @@ class Ports:
 
     def __init__(self, folder: Path) -> None:
         """Make the certificate of the user, and one of someone else."""
+        # Like Home Assistant, this refuses one that it has already
+        self.add_user = AsyncMock(side_effect=self._add_user)
+        self.users: set[str] = set()
         self.stop: list[Callable[[], Awaitable[None]]] = []
         self.numbers: dict[str, int] = {}
         self.starts: dict[str, str] = {}
@@ -76,11 +82,17 @@ class Ports:
             if name == "user":
                 self.certificate = authority
 
+    async def _add_user(self, username: str, _password: str) -> None:
+        """Add a user, which can be done only once."""
+        assert username not in self.users
+        self.users.add(username)
+
     async def add_website(
-        self, name: str, start: str = "/", certificate: str = ""
+        self, name: str, start: str = "/", certificate: str = "", away: str = ""
     ) -> None:
-        """Add a web server, that people open at a path."""
+        """Add a web server, that people open at a path, which can send them away."""
         runner = web.AppRunner(web.Application())
+        runner.app[AWAY] = away
         runner.app.router.add_get("/{path:.*}", handle)
         await runner.setup()
         context = self.contexts.get(certificate)
@@ -122,10 +134,11 @@ class Ports:
         if ssl is not None:
             data["schema"] = {"ssl": "bool"}
 
-        def make_client(name: str, *, ssl: bool | None = ssl) -> Client:
+        def make_client(name: str, *, ssl: bool, verify: bool = True) -> Client:
             return Client(
                 f"{'https' if ssl else 'http'}://{HOST}:{self.numbers[name]}",
-                certificate=self.certificate if ssl else None,
+                certificate=self.certificate if ssl and verify else None,
+                verify=verify,
                 start=self.starts.get(name, "/"),
             )
 
@@ -147,7 +160,7 @@ class Ports:
 
     async def check(self, **arguments: Any) -> None:
         """Check an app with these ports."""
-        supervisor = Mock(add_user=AsyncMock(), certificate=self.certificate)
+        supervisor = Mock(add_user=self.add_user, certificate=self.certificate)
         await check_direct_access(supervisor, self.make_app(**arguments))
 
 
@@ -169,7 +182,8 @@ async def test_opens_each_port(ports: Ports, *, option: bool | None) -> None:
     certificate = "user" if option else ""
     await ports.add_website("80/tcp", certificate=certificate)
     await ports.add_website("81/tcp", "/to-login", certificate=certificate)
-    await ports.add_other("82/tcp")
+    await ports.add_website("82/tcp", "/login", certificate=certificate)
+    await ports.add_other("83/tcp")
     ports.numbers["53/udp"] = 1
     await ports.check(ssl=option, auth_api=True)
 
@@ -202,6 +216,36 @@ async def test_checks_ports_that_stay_without_ssl(ports: Ports) -> None:
     await ports.add_website("80/tcp", "/error")
     with pytest.raises(pytest.fail.Exception, match="gave 500: Oops"):
         await ports.check(ssl=True)
+
+
+@pytest.mark.parametrize("option", [None, False, True])
+async def test_checks_ports_that_always_use_ssl(
+    ports: Ports, *, option: bool | None
+) -> None:
+    """It can have a certificate of its own, so the option is not for this port."""
+    await ports.add_website("80/tcp", certificate="user" if option else "")
+    await ports.add_website("81/tcp", "/error", certificate="other")
+    with pytest.raises(pytest.fail.Exception, match="gave 500: Oops"):
+        await ports.check(ssl=option)
+
+
+async def test_follows_a_redirect_to_another_port(ports: Ports) -> None:
+    """One port can only be there to send people to the other one, which has to work."""
+    await ports.add_website("443/tcp", certificate="user")
+    other = f"https://{HOST}:{ports.numbers['443/tcp']}"
+    await ports.add_website("80/tcp", "/away", away=f"{other}/")
+    await ports.check(ssl=True)
+    await ports.add_website("81/tcp", "/away", away=f"{other}/broken")
+    with pytest.raises(pytest.fail.Exception, match=r"gone\.js gave 404"):
+        await ports.check(ssl=True)
+
+
+async def test_ignores_another_host(ports: Ports) -> None:
+    """Someone else has to keep that working."""
+    await ports.add_website("81/tcp")
+    other = f"http://localhost:{ports.numbers['81/tcp']}/broken"
+    await ports.add_website("80/tcp", "/away", away=other)
+    await ports.check()
 
 
 @pytest.mark.parametrize("status", [401, 403, 404, 501])

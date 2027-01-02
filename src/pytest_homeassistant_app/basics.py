@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from .access import check_access, check_ingress_port, check_watchdog
-from .config import RUNS_ONCE
+from .config import RUNS_ONCE, complete_ports
 from .direct import check_direct_access
 from .pages import check_page
 
@@ -137,15 +137,21 @@ async def test_direct_access(
     has_ssl = app_config.has_ssl_option
     if ssl and not has_ssl:
         pytest.skip("This app does not have an option called `ssl`")
+    defaults = complete_ports(app_defaults.get("ports", {}))
+    if not any(defaults.get(name, True) for name in ports):
+        pytest.skip("The `app_defaults` fixture turns all of these ports off")
     taken = {
         *app_config.ports.values(),
-        *app_defaults.get("ports", {}).values(),
+        *defaults.values(),
         # It has to be another number, to notice a redirect to the one inside the app
         *(int(name.partition("/")[0]) for name in ports),
     }
     numbers = (number for number in count(FIRST_PORT) if number not in taken)
     added: dict[str, int | None] = {
-        name: next(numbers) for name, port in ports.items() if port is None
+        name: next(numbers)
+        for name, port in ports.items()
+        # A port that `app_defaults` turns off as well, is off for a reason
+        if port is None and defaults.get(name, True)
     }
     if not has_ssl and not added and not app_config.host_network:
         pytest.skip("This app has all of its ports on by default, as in other tests")

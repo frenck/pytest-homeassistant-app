@@ -152,6 +152,23 @@ async def test_has_nothing_to_turn_on(
     start_app.assert_not_awaited()
 
 
+async def test_leaves_ports_off_that_are_off_for_a_reason() -> None:
+    """They can need more than a number, which the developer of the app knows."""
+    start_app = AsyncMock()
+    data: dict[str, Any] = {"ports": {"80/tcp": None, "81/tcp": 81}}
+    defaults: AppDefaults = {"ports": {"80": None}}
+    with pytest.raises(pytest.skip.Exception, match="all of its ports on by default"):
+        await basics.test_direct_access(
+            make_config(**data), defaults, start_app, Mock(), ssl=False
+        )
+    defaults = {"ports": {"80": None, "81/tcp": None}}
+    with pytest.raises(pytest.skip.Exception, match="turns all of these ports off"):
+        await basics.test_direct_access(
+            make_config(**data), defaults, start_app, Mock(), ssl=False
+        )
+    start_app.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     ("data", "ssl", "arguments"),
     [

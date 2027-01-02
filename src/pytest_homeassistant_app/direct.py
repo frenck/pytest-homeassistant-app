@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 TIMEOUT = 10
 # What a proxy for something else than pages can answer, which is fine
 NOT_IMPLEMENTED = 501
-# Who gets in, if the app asks for a login of Home Assistant
-LOGIN = ("someone", "correct horse")
+# Of the users that are added, if the app asks for a login of Home Assistant
+PASSWORD = "correct horse"  # noqa: S105
 
 
 async def check_direct_access(supervisor: Supervisor, app: App) -> None:
@@ -83,10 +83,11 @@ async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
             and login.startswith("basic")
             and app.config.cleaned.get("auth_api")
         ):
-            auth = LOGIN
-            username, password = auth
+            # Another one for each port, as Home Assistant adds a user only once
+            username = f"port-{name.partition('/')[0]}"
+            auth = (username, PASSWORD)
             await check_login(
-                supervisor, client, client.start, username=username, password=password
+                supervisor, client, client.start, username=username, password=PASSWORD
             )
             response = await client.get(client.start, auth=auth)
         if response.ok:
@@ -104,11 +105,12 @@ async def _find_web_server(app: App, name: str) -> Client | None:
     if is_webui:
         # This link has its own way to choose between HTTP and HTTPS
         clients = [app.webui]
-    elif app.options.get("ssl") is True:
-        # An app can have a port without it as well
-        clients = [app.port(name, ssl=True), app.port(name, ssl=False)]
     else:
-        clients = [app.port(name)]
+        # A port can use either of these, whatever the option says. HTTPS is first, as its
+        # port often answers HTTP with an error. This is not about whose certificate it has.
+        clients = [
+            app.port(name, ssl=use_ssl, verify=False) for use_ssl in (True, False)
+        ]
     for client in clients:
         try:
             # Where it goes to says nothing about the port itself
