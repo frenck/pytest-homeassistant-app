@@ -137,7 +137,12 @@ async def test_direct_access(
     has_ssl = app_config.has_ssl_option
     if ssl and not has_ssl:
         pytest.skip("This app does not have an option called `ssl`")
-    taken = {*app_config.ports.values(), *app_defaults.get("ports", {}).values()}
+    taken = {
+        *app_config.ports.values(),
+        *app_defaults.get("ports", {}).values(),
+        # It has to be another number, to notice a redirect to the one inside the app
+        *(int(name.partition("/")[0]) for name in ports),
+    }
     numbers = (number for number in count(FIRST_PORT) if number not in taken)
     added: dict[str, int | None] = {
         name: next(numbers) for name, port in ports.items() if port is None

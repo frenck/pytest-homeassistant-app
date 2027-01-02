@@ -1,248 +1,276 @@
-"""Tests for checking if an app can be used without Ingress."""
+"""Tests for checking if an app can be used without Ingress, with real servers."""
 
 from __future__ import annotations
 
-from functools import partial
-from types import SimpleNamespace
-from typing import Any
+import asyncio
+import ssl
+from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, Mock
 
-import aiohttp
 import pytest
+import pytest_asyncio
+from aiohttp import encode_basic_auth, web
 
-from builders import make_config, make_response
-from pytest_homeassistant_app import check_direct_access
+from builders import make_config
+from pytest_homeassistant_app import Client, check_direct_access
 from pytest_homeassistant_app import direct as module
+from pytest_homeassistant_app.certificates import create_certificate
 
-SSL_ERROR = aiohttp.ClientConnectorSSLError(Mock(), OSError("No SSL"))
-CERTIFICATE_ERROR = aiohttp.ClientConnectorCertificateError(
-    Mock(), aiohttp.ClientError("Of someone else")
-)
-OTHER_PROTOCOL = aiohttp.ServerDisconnectedError()
-WORKS = make_response()
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Awaitable, Callable
+    from pathlib import Path
 
-
-@pytest.fixture(autouse=True)
-def check_page(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
-    """Provide the check of a page, which has tests of its own."""
-    instance = AsyncMock()
-    monkeypatch.setattr(module, "check_page", instance)
-    return instance
+HOST = "127.0.0.1"
+LOGIN = encode_basic_auth(*module.LOGIN)
+ASK = {"WWW-Authenticate": 'Basic realm="Home Assistant"'}
 
 
-@pytest.fixture(autouse=True)
-def check_login(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
-    """Provide the check of a login, which has tests of its own."""
-    instance = AsyncMock()
-    monkeypatch.setattr(module, "check_login", instance)
-    return instance
+async def handle(request: web.Request) -> web.StreamResponse:
+    """Be a web server that has a page for everything that can go wrong."""
+    path = request.path
+    user = request.headers.get("Authorization")
+    if path == "/error":
+        return web.Response(status=500, text="Oops")
+    if path == "/loop":
+        raise web.HTTPFound("/loop")
+    if path == "/inside":
+        # Nothing listens on this port, like on the one that is only inside the app
+        raise web.HTTPFound(request.url.with_port(1))
+    if path == "/short":
+        response = web.StreamResponse(headers={"Content-Length": "9"})
+        await response.prepare(request)
+        assert request.transport
+        request.transport.close()
+        return response
+    if path == "/to-login":
+        raise web.HTTPFound("/login")
+    if path.startswith("/login") and user != LOGIN:
+        return web.Response(status=401, headers=ASK)
+    if path == "/anyone" and not user:
+        return web.Response(status=401, headers=ASK)
+    if path.startswith("/status/"):
+        return web.Response(status=int(path.rpartition("/")[2]))
+    text = "<script src='gone.js'></script>" if path.endswith("broken") else "Hello"
+    status = 404 if path.endswith("gone.js") else 200
+    return web.Response(text=text, content_type="text/html", status=status)
 
 
-async def _answer(
-    first: Any, last: Any, _path: str, *, allow_redirects: bool = True, **_: Any
-) -> Any:
-    """Return or raise what a request gives."""
-    answer = last if allow_redirects else first
-    if isinstance(answer, Exception):
-        raise answer
-    return answer
+class Ports:
+    """The ports of an app, each with a server."""
 
+    def __init__(self, folder: Path) -> None:
+        """Make the certificate of the user, and one of someone else."""
+        self.stop: list[Callable[[], Awaitable[None]]] = []
+        self.numbers: dict[str, int] = {}
+        self.starts: dict[str, str] = {}
+        self.contexts = {}
+        for name in ("user", "other"):
+            (folder / name).mkdir()
+            authority = create_certificate(folder / name, HOST)
+            context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+            context.load_cert_chain(
+                folder / name / "fullchain.pem", folder / name / "privkey.pem"
+            )
+            self.contexts[name] = context
+            if name == "user":
+                self.certificate = authority
 
-def make_app(
-    answers: dict[str, Any],
-    *,
-    ssl: bool | None = None,
-    unused: dict[str, str] | None = None,
-    only_ipv4: dict[str, str] | None = None,
-    link: str = "",
-    webui: Any = WORKS,
-    **data: Any,
-) -> Mock:
-    """Return an app that gives these answers on its ports."""
-    clients = {}
-    for name, answer in answers.items():
-        # The first is without following a redirect, and the last one stays
-        first, *_, last = answer if isinstance(answer, list) else [answer, answer]
-        get = AsyncMock(side_effect=partial(_answer, first, last))
-        clients[name] = SimpleNamespace(get=get, start="/")
-    if link:
-        data["webui"] = link
-    if ssl is not None:
-        data["schema"] = {"ssl": "bool"}
-    return Mock(
-        clients=clients,
-        config=make_config(**data),
-        control=Mock(network={**dict.fromkeys(answers, 18000), "5/tcp": None}),
-        find_ports_without_ipv6=AsyncMock(return_value=only_ipv4 or {}),
-        find_unused_ports=AsyncMock(return_value=unused or {}),
-        options={} if ssl is None else {"ssl": ssl},
-        port=lambda name, **_: clients[name],
-        webui=SimpleNamespace(
-            get=AsyncMock(side_effect=partial(_answer, webui, webui)), start="/web"
-        ),
-    )
+    async def add_website(
+        self, name: str, start: str = "/", certificate: str = ""
+    ) -> None:
+        """Add a web server, that people open at a path."""
+        runner = web.AppRunner(web.Application())
+        runner.app.router.add_get("/{path:.*}", handle)
+        await runner.setup()
+        context = self.contexts.get(certificate)
+        await web.TCPSite(runner, HOST, 0, ssl_context=context).start()
+        self.stop.append(runner.cleanup)
+        self.numbers[name] = runner.addresses[0][1]
+        self.starts[name] = start
 
+    async def add_other(
+        self, name: str, *, waits: bool = False, certificate: str = ""
+    ) -> None:
+        """Add something else than a web server, that waits or leaves."""
 
-@pytest.mark.parametrize("ssl", [None, False, True])
-async def test_checks_the_page_of_each_port(
-    check_page: AsyncMock, *, ssl: bool | None
-) -> None:
-    """A page that opens can still miss something."""
-    app = make_app({"80/tcp": make_response(), "53/udp": None}, ssl=ssl)
-    await check_direct_access(Mock(), app)
-    check_page.assert_awaited_once_with(app.clients["80/tcp"], auth=None)
+        async def talk(
+            reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        ) -> None:
+            if waits:
+                await reader.read()
+            writer.close()
 
+        context = self.contexts.get(certificate)
+        server = await asyncio.start_server(talk, HOST, 0, ssl=context)
 
-async def test_uses_the_link_to_the_web_interface(check_page: AsyncMock) -> None:
-    """That has its own path, and can always use HTTPS."""
-    answers = {"80/tcp": make_response(), "81/tcp": make_response()}
-    app = make_app(answers, link="https://[HOST]:[PORT:80]/web")
-    await check_direct_access(Mock(), app)
-    assert [call.args[0] for call in check_page.await_args_list] == [
-        app.webui,
-        app.clients["81/tcp"],
-    ]
-    app.clients["80/tcp"].get.assert_not_awaited()
+        async def stop() -> None:
+            server.close()
 
+        self.stop.append(stop)
+        self.numbers[name] = server.sockets[0].getsockname()[1]
 
-async def test_needs_a_web_interface_that_answers() -> None:
-    """Any other port can be for something else, but not this one."""
-    app = make_app(
-        {"80/tcp": None}, link="http://[HOST]:[PORT:80]/", webui=OTHER_PROTOCOL
-    )
-    with pytest.raises(
-        pytest.fail.Exception, match="does not open: ServerDisconnected"
-    ):
-        await check_direct_access(Mock(), app)
+    def make_app(
+        self,
+        *,
+        ssl: bool | None = None,
+        unused: dict[str, str] | None = None,
+        only_ipv4: dict[str, str] | None = None,
+        **data: Any,
+    ) -> Mock:
+        """Return an app that publishes these ports."""
+        if ssl is not None:
+            data["schema"] = {"ssl": "bool"}
 
+        def make_client(name: str, *, ssl: bool | None = ssl) -> Client:
+            return Client(
+                f"{'https' if ssl else 'http'}://{HOST}:{self.numbers[name]}",
+                certificate=self.certificate if ssl else None,
+                start=self.starts.get(name, "/"),
+            )
 
-@pytest.mark.parametrize(
-    "answers",
-    [
-        # A redirect to the number that the port has in the app, or to itself
-        [make_response(302), SSL_ERROR],
-        [make_response(302), aiohttp.TooManyRedirects(Mock(), ())],
-        [aiohttp.ClientPayloadError("Too short"), None],
-    ],
-)
-async def test_finds_a_page_that_does_not_open(answers: list[Any]) -> None:
-    """A web server that answers has to do that well."""
-    with pytest.raises(
-        pytest.fail.Exception, match="page on port 80/tcp does not open"
-    ):
-        await check_direct_access(Mock(), make_app({"80/tcp": answers}))
-
-
-@pytest.mark.parametrize(
-    ("kind", "auth_api", "checked"),
-    [
-        ('Basic realm="Home Assistant"', True, True),
-        ('Basic realm="Something else"', False, False),
-        ("Bearer", True, False),
-        (None, True, False),
-    ],
-)
-async def test_checks_the_login_of_home_assistant(
-    check_login: AsyncMock,
-    check_page: AsyncMock,
-    *,
-    kind: str | None,
-    auth_api: bool,
-    checked: bool,
-) -> None:
-    """An app can have a login of its own, which we don't know."""
-    answer = Mock(
-        status=401, ok=False, headers={"WWW-Authenticate": kind} if kind else {}
-    )
-    supervisor = Mock()
-    page = make_response() if checked else answer
-    app = make_app({"80/tcp": [answer, page]}, auth_api=auth_api)
-    client = app.clients["80/tcp"]
-    await check_direct_access(supervisor, app)
-    if checked:
-        username, password = module.LOGIN
-        check_login.assert_awaited_once_with(
-            supervisor, client, "/", username=username, password=password
+        config = make_config(**data)
+        webui = config.webui
+        if webui:
+            client = make_client(webui.port, ssl=webui.ssl)
+            client.start = webui.path
+        return Mock(
+            address=lambda name: (HOST, self.numbers[name]),
+            config=config,
+            control=Mock(network={**self.numbers, **(unused or {}), "5/tcp": None}),
+            find_ports_without_ipv6=AsyncMock(return_value=only_ipv4 or {}),
+            find_unused_ports=AsyncMock(return_value=unused or {}),
+            options={} if ssl is None else {"ssl": ssl},
+            port=make_client,
+            webui=client if webui else None,
         )
-        check_page.assert_awaited_once_with(client, auth=module.LOGIN)
-    else:
-        check_login.assert_not_awaited()
-        check_page.assert_not_awaited()
+
+    async def check(self, **arguments: Any) -> None:
+        """Check an app with these ports."""
+        supervisor = Mock(add_user=AsyncMock(), certificate=self.certificate)
+        await check_direct_access(supervisor, self.make_app(**arguments))
 
 
-@pytest.mark.parametrize("status", [403, 404, 501])
-async def test_accepts_a_port_without_a_page(
-    check_page: AsyncMock, status: int
+@pytest_asyncio.fixture
+async def ports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Ports]:
+    """Provide the ports of an app, and don't wait long for those that say nothing."""
+    monkeypatch.setattr(module, "TIMEOUT", 0.5)
+    instance = Ports(tmp_path)
+    yield instance
+    for stop in instance.stop:
+        await stop()
+
+
+@pytest.mark.parametrize("option", [None, False, True])
+async def test_opens_each_port(ports: Ports, *, option: bool | None) -> None:
+    """It can have more than one page, and something else than pages."""
+    certificate = "user" if option else ""
+    await ports.add_website("80/tcp", certificate=certificate)
+    await ports.add_website("81/tcp", "/to-login", certificate=certificate)
+    await ports.add_other("82/tcp")
+    ports.numbers["53/udp"] = 1
+    await ports.check(ssl=option, auth_api=True)
+
+
+@pytest.mark.parametrize(
+    ("start", "message"),
+    [
+        ("/broken", "gone.js gave 404"),
+        ("/error", "gave 500: Oops"),
+        ("/inside", "page on port 80/tcp does not open: ClientConnector"),
+        ("/loop", "page on port 80/tcp does not open: TooManyRedirects"),
+        ("/short", "page on port 80/tcp does not open: ClientPayloadError"),
+        ("/login/broken", "gone.js gave 404"),
+        ("/anyone", "With a wrong password"),
+    ],
+)
+@pytest.mark.parametrize("certificate", ["", "user"])
+async def test_finds_what_does_not_work(
+    ports: Ports, start: str, message: str, certificate: str
 ) -> None:
-    """It can be an API, or a proxy for something else."""
-    await check_direct_access(Mock(), make_app({"80/tcp": make_response(status)}))
-    check_page.assert_not_awaited()
+    """A web server that answers has to do that well, also behind a login."""
+    await ports.add_website("80/tcp", start, certificate)
+    with pytest.raises(pytest.fail.Exception, match=message):
+        await ports.check(ssl=bool(certificate), auth_api=True)
 
 
-async def test_finds_a_server_error() -> None:
-    """That is never on purpose."""
+async def test_checks_ports_that_stay_without_ssl(ports: Ports) -> None:
+    """Another port that does have it, says nothing about this one."""
+    await ports.add_website("443/tcp", certificate="user")
+    await ports.add_website("80/tcp", "/error")
     with pytest.raises(pytest.fail.Exception, match="gave 500: Oops"):
-        await check_direct_access(
-            Mock(), make_app({"80/tcp": make_response(500, b"Oops")})
-        )
+        await ports.check(ssl=True)
 
 
-@pytest.mark.parametrize("ssl", [None, False])
-@pytest.mark.parametrize("error", [SSL_ERROR, OTHER_PROTOCOL, TimeoutError()])
-async def test_accepts_other_protocols(error: Exception, *, ssl: bool | None) -> None:
-    """Anything can use a port."""
-    await check_direct_access(Mock(), make_app({"80/tcp": error}, ssl=ssl))
+@pytest.mark.parametrize("status", [401, 403, 404, 501])
+async def test_accepts_a_port_without_a_page(ports: Ports, status: int) -> None:
+    """It can be an API, or a proxy for something else."""
+    await ports.add_website("80/tcp", f"/status/{status}")
+    await ports.check(auth_api=True)
 
 
-@pytest.mark.parametrize(
-    ("error", "message"),
-    [
-        (SSL_ERROR, "Port 80/tcp does not use SSL"),
-        (TimeoutError(), "Port 80/tcp does not use SSL"),
-        (CERTIFICATE_ERROR, "Port 80/tcp has another certificate"),
-    ],
-)
-async def test_needs_a_port_with_ssl(error: Exception, message: str) -> None:
+async def test_leaves_another_login_alone(ports: Ports) -> None:
+    """An app can have its own users, which we don't know."""
+    await ports.add_website("80/tcp", "/anyone")
+    await ports.check()
+
+
+async def test_uses_the_link_to_the_web_interface(ports: Ports) -> None:
+    """That has its own path, so nobody sees what is at the start."""
+    await ports.add_website("80/tcp", "/error")
+    await ports.check(webui="http://[HOST]:[PORT:80]/web")
+    with pytest.raises(pytest.fail.Exception, match=r"broken works:\n.*gone\.js"):
+        await ports.check(webui="http://[HOST]:[PORT:80]/broken")
+
+
+async def test_needs_a_web_interface_that_answers(ports: Ports) -> None:
+    """Any other port can be for something else, but not this one."""
+    await ports.add_other("80/tcp")
+    with pytest.raises(pytest.fail.Exception, match="port 80/tcp does not open"):
+        await ports.check(webui="http://[HOST]:[PORT:80]/")
+
+
+@pytest.mark.parametrize("waits", [False, True])
+async def test_accepts_something_else_with_ssl(ports: Ports, *, waits: bool) -> None:
+    """It can wait for what the other side has to say, which is not a web page."""
+    await ports.add_other("80/tcp", certificate="user", waits=waits)
+    await ports.check(ssl=True)
+
+
+async def test_needs_a_port_with_ssl(ports: Ports) -> None:
     """Someone who turns the option on, expects to be safe."""
-    app = make_app(
-        {"80/tcp": error, "81/tcp": None}, ssl=True, unused={"81/tcp": "Closed"}
-    )
-    with pytest.raises(
-        pytest.fail.Exception, match="No port has the certificate"
-    ) as err:
-        await check_direct_access(Mock(), app)
-    assert message in str(err.value)
-    assert "Closed" in str(err.value)
+    await ports.add_website("80/tcp")
+    await ports.add_website("81/tcp", certificate="other")
+    await ports.add_other("82/tcp", waits=True)
+    with pytest.raises(pytest.fail.Exception) as error:
+        await ports.check(ssl=True, unused={"83/tcp": "Closed"})
+    assert str(error.value).splitlines() == [
+        "No port has the certificate of the user, with `ssl` on:",
+        "Closed",
+        "Port 80/tcp does not use SSL",
+        "Port 81/tcp has another certificate",
+        "Port 82/tcp does not use SSL",
+    ]
 
 
-@pytest.mark.parametrize("answer", [make_response(), OTHER_PROTOCOL])
-async def test_accepts_another_port_without_ssl(answer: Any) -> None:
-    """One port with SSL is enough, and that doesn't have to be a web server."""
-    await check_direct_access(
-        Mock(), make_app({"80/tcp": answer, "81/tcp": SSL_ERROR}, ssl=True)
-    )
-
-
-async def test_needs_a_port_that_is_used() -> None:
+async def test_needs_a_port_that_is_used(ports: Ports) -> None:
     """Without SSL to turn on, a port can depend on something that we don't know."""
     unused = {"80/tcp": "Closed"}
-    await check_direct_access(Mock(), make_app({"80/tcp": None}, unused=unused))
-    with pytest.raises(
-        pytest.fail.Exception, match=r"Nobody can use the app.*\nClosed"
-    ):
-        await check_direct_access(
-            Mock(), make_app({"80/tcp": None}, unused=unused, ssl=False)
-        )
+    await ports.check(unused=unused)
+    with pytest.raises(pytest.fail.Exception, match=r"Nobody can use .*\nClosed"):
+        await ports.check(unused=unused, ssl=False)
 
 
-async def test_needs_ports() -> None:
+async def test_needs_ports(ports: Ports) -> None:
     """A test that asks for it expects one."""
+    ports.numbers["53/udp"] = 1
     with pytest.raises(pytest.fail.Exception, match="does not publish any TCP ports"):
-        await check_direct_access(Mock(), make_app({"53/udp": None}))
+        await ports.check()
 
 
-async def test_needs_ipv6() -> None:
+async def test_needs_ipv6(ports: Ports) -> None:
     """The address of Home Assistant can be one of these."""
-    app = make_app({"80/tcp": make_response()}, only_ipv4={"80/tcp": "Only IPv4"})
+    await ports.add_website("80/tcp")
     with pytest.raises(pytest.fail.Exception, match=r"Not everyone.*\nOnly IPv4"):
-        await check_direct_access(Mock(), app)
+        await ports.check(only_ipv4={"80/tcp": "Only IPv4"})

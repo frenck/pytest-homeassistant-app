@@ -156,9 +156,9 @@ async def test_has_nothing_to_turn_on(
     ("data", "ssl", "arguments"),
     [
         (
-            {"ports": {"80/tcp": None, "81/tcp": 18000, "82/tcp": None, "5/udp": None}},
+            {"ports": {"80/tcp": None, "81/tcp": 18000, "18001/tcp": None}},
             False,
-            {"ports": {"80/tcp": 18001, "82/tcp": 18003}, "options": {}},
+            {"ports": {"80/tcp": 18003, "18001/tcp": 18004}, "options": {}},
         ),
         (
             {"ports": {"80/tcp": 80}, "options": {"ssl": False}},
