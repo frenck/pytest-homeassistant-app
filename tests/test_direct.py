@@ -12,7 +12,7 @@ import pytest_asyncio
 from aiohttp import encode_basic_auth, web
 
 from builders import make_config
-from pytest_homeassistant_app import Client, check_direct_access
+from pytest_homeassistant_app import Client, check_direct_access, check_page
 from pytest_homeassistant_app import direct as module
 from pytest_homeassistant_app.certificates import create_certificate
 
@@ -293,6 +293,15 @@ async def test_ignores_another_host(ports: Ports, start: str, path: str) -> None
     other = f"http://localhost:{ports.numbers['81/tcp']}{path}"
     await ports.add_website("80/tcp", start, away=other)
     await ports.check()
+
+
+async def test_ignores_the_files_of_another_host(ports: Ports) -> None:
+    """A test can also check such a page itself."""
+    await ports.add_website("81/tcp")
+    other = f"http://localhost:{ports.numbers['81/tcp']}/broken"
+    await ports.add_website("80/tcp", away=other)
+    client = ports.make_app().port("80/tcp", ssl=False)
+    assert (await check_page(client, "/away")).url == other
 
 
 async def test_ignores_another_host_that_is_down(ports: Ports) -> None:
