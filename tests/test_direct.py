@@ -44,6 +44,8 @@ async def handle(request: web.Request) -> web.StreamResponse:
         raise web.HTTPFound("/status/404")
     if path == "/open" and user:
         raise web.HTTPBadRequest
+    if path == "/to-away":
+        raise web.HTTPFound("/away")
     if path in ("/away", "/login/away"):
         raise web.HTTPFound(request.app[AWAY])
     if path == "/short":
@@ -283,11 +285,19 @@ async def test_finds_what_is_behind_the_login_of_another_port(ports: Ports) -> N
         await ports.check(ssl=True, auth_api=True)
 
 
-async def test_ignores_another_host(ports: Ports) -> None:
+@pytest.mark.parametrize("start", ["/away", "/to-away"])
+@pytest.mark.parametrize("path", ["/broken", "/error", "/status/404"])
+async def test_ignores_another_host(ports: Ports, start: str, path: str) -> None:
     """Someone else has to keep that working."""
     await ports.add_website("81/tcp")
-    other = f"http://localhost:{ports.numbers['81/tcp']}/broken"
-    await ports.add_website("80/tcp", "/away", away=other)
+    other = f"http://localhost:{ports.numbers['81/tcp']}{path}"
+    await ports.add_website("80/tcp", start, away=other)
+    await ports.check()
+
+
+async def test_ignores_another_host_that_is_down(ports: Ports) -> None:
+    """The tests can run without the internet as well."""
+    await ports.add_website("80/tcp", "/away", away="http://localhost:1/")
     await ports.check()
 
 

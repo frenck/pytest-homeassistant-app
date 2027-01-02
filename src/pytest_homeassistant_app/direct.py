@@ -6,6 +6,7 @@ import asyncio
 import ssl
 from secrets import token_hex
 from typing import TYPE_CHECKING, NoReturn
+from urllib.parse import urljoin
 
 import aiohttp
 import pytest
@@ -73,9 +74,15 @@ async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
     client, first = await _find_web_server(app, name)
     if not client or not first:
         return
+    target = urljoin(first.url, first.headers.get("Location", ""))
+    if not client.follow(target):
+        # Another website says nothing about the app, also if that is down
+        return
     auth = None
     try:
         response = await client.get(client.start)
+        if not client.follow(response.url):
+            return
         login = response.headers.get("WWW-Authenticate", "").lower()
         if (
             response.status == 401
