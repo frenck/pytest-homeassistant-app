@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 import pytest_asyncio
-from aiohttp import web
+from aiohttp import encode_basic_auth, web
 from aiohttp.test_utils import TestServer
 
 from pytest_homeassistant_app import Client, check_page
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
 FILES = {
     "/": ("text/html", "<title>Home</title><img src=logo.png>"),
+    "/locked/": ("text/html", "<script src='script.js'></script>"),
+    "/locked/script.js": ("text/javascript", ""),
     "/logo.png": ("image/png", ""),
     "/more.css": ("text/css", ".unused { background: url( 'gone.png' ) }"),
     "/script.js": ("text/javascript", ""),
@@ -53,6 +55,9 @@ async def client() -> AsyncIterator[Client]:
             if request.cookies.get("user") != "me":
                 raise web.HTTPForbidden
             return web.Response(text="Private", content_type="text/html")
+        login = request.headers.get("Authorization")
+        if path.startswith("/locked") and login != encode_basic_auth("me", "secret"):
+            raise web.HTTPUnauthorized
         if path == "/leave":
             raise web.HTTPFound("/login")
         if path == "/camera":
@@ -157,3 +162,10 @@ async def test_opens_the_first_page(client: Client) -> None:
     """Without a path, it's the page that users get."""
     client.start = "/sub/"
     assert (await check_page(client)).url.endswith("/sub/")
+
+
+async def test_logs_in_for_the_page_and_its_files(client: Client) -> None:
+    """A page behind a login can miss something as well."""
+    await check_page(client, "/locked/", auth=("me", "secret"))
+    with pytest.raises(pytest.fail.Exception, match="gave 401"):
+        await check_page(client, "/locked/")

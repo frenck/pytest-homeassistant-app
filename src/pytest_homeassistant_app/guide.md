@@ -535,7 +535,8 @@ async def test_has_a_dark_theme(app: App, supervisor: Supervisor) -> None:
 
 It fails if:
 
-- A port gives a server error, or a page that [misses something](#pages).
+- A port gives a server error, a page that [misses something](#pages), or a redirect that goes
+  nowhere. Like one with the number that the port has inside the app.
 - It asks for a login with `auth_api: true` in the `config.yaml`, and lets in others than the
   users of Home Assistant.
 - The app has an option called `ssl`, and nothing listens on any of its ports. Or that option is
@@ -578,6 +579,8 @@ async def test_has_working_settings(shared_app: App) -> None:
     """The settings have all of their scripts and styles."""
     await check_page(shared_app.ingress, "/settings")
 ```
+
+For a page that needs a login with basic authentication, use `auth=("me", "secret")`.
 
 To see what scripts do, open it in a real browser. That needs another package:
 

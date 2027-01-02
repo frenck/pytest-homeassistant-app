@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 TIMEOUT = 10
 # What a proxy for something else than pages can answer, which is fine
 NOT_IMPLEMENTED = 501
+# Who gets in, if the app asks for a login of Home Assistant
+LOGIN = ("someone", "correct horse")
 
 
 async def check_direct_access(supervisor: Supervisor, app: App) -> None:
@@ -45,13 +47,16 @@ async def check_direct_access(supervisor: Supervisor, app: App) -> None:
     if app.config.has_ssl_option and not used:
         _fail("Nobody can use the app without Ingress", problems)
 
-    for name in used:
-        if problem := await _check_port(supervisor, app, name):
-            problems[name] = problem
-    # Some ports can be without it on purpose, but the option has to do something
-    if app.options.get("ssl") is True and len(problems) == len(ports):
-        _fail("No port has the certificate of the user, with `ssl` on", problems)
+    if app.options.get("ssl") is True:
+        for name in used:
+            if problem := await _find_ssl_problem(app, name):
+                problems[name] = problem
+        # Some ports can be without it on purpose, but the option has to do something
+        if len(problems) == len(ports):
+            _fail("No port has the certificate of the user, with `ssl` on", problems)
 
+    for name in used:
+        await _check_port(supervisor, app, name)
     if only_ipv4 := await app.find_ports_without_ipv6():
         _fail("Not everyone can use the app without Ingress", only_ipv4)
 
@@ -61,34 +66,64 @@ def _fail(what: str, problems: dict[str, str]) -> NoReturn:
     pytest.fail("\n".join([f"{what}:", *problems.values()]), pytrace=False)
 
 
-async def _check_port(supervisor: Supervisor, app: App, name: str) -> str | None:
-    """Check what a port gives, and return why it can't be used with SSL if that is on.
-
-    Anything can use a port, so it doesn't have to be a web server.
-    """
-    client = app.port(name)
+async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
+    """Check what people get on a port, if that is a web server."""
     webui = app.config.webui
-    if webui and webui.port == name:
-        client.start = webui.path
+    is_webui = webui is not None and webui.port == name
+    # The link to the web interface has its own way to choose between HTTP and HTTPS
+    client = app.webui if is_webui else app.port(name)
     try:
-        response = await client.get(client.start, timeout=TIMEOUT)
+        # Where it goes to says nothing about the port itself
+        response = await client.get(
+            client.start, timeout=TIMEOUT, allow_redirects=False
+        )
+    except (aiohttp.ClientError, TimeoutError) as err:
+        # Anything can use a port, but an answer that breaks off is that of a web server
+        if is_webui or isinstance(err, aiohttp.ClientPayloadError):
+            _fail_request(name, err)
+        return
+
+    kind = response.headers.get("WWW-Authenticate", "")
+    auth = None
+    if (
+        response.status == 401
+        and kind.lower().startswith("basic")
+        and app.config.cleaned.get("auth_api")
+    ):
+        auth = LOGIN
+        username, password = auth
+        await check_login(
+            supervisor, client, client.start, username=username, password=password
+        )
+
+    try:
+        response = await client.get(client.start, auth=auth)
+        if response.ok:
+            await check_page(client, auth=auth)
+    except (aiohttp.ClientError, TimeoutError) as err:
+        _fail_request(name, err)
+    if response.status >= 500 and response.status != NOT_IMPLEMENTED:
+        pytest.fail(response.describe(), pytrace=False)
+
+
+def _fail_request(name: str, err: Exception) -> NoReturn:
+    """Fail because a web server does not give what it should."""
+    pytest.fail(
+        f"The page on port {name} does not open: {type(err).__name__} {err}",
+        pytrace=False,
+    )
+
+
+async def _find_ssl_problem(app: App, name: str) -> str | None:
+    """Return why a port does not have the certificate of the user, if that is so."""
+    client = app.port(name, ssl=True)
+    try:
+        await client.get(client.start, timeout=TIMEOUT, allow_redirects=False)
     except aiohttp.ClientConnectorCertificateError:
         return f"Port {name} has another certificate"
     except (aiohttp.ClientConnectorError, TimeoutError):
         return f"Port {name} does not use SSL"
     except aiohttp.ClientError:
-        # There is a connection, but not with a web server
+        # There is a connection with SSL, for something else than a web server
         return None
-
-    if response.status >= 500 and response.status != NOT_IMPLEMENTED:
-        pytest.fail(response.describe(), pytrace=False)
-    login = response.headers.get("WWW-Authenticate", "")
-    if (
-        response.status == 401
-        and login.lower().startswith("basic")
-        and app.config.cleaned.get("auth_api")
-    ):
-        await check_login(supervisor, client, client.start)
-    elif response.ok:
-        await check_page(client)
     return None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, Mock
@@ -18,6 +19,7 @@ CERTIFICATE_ERROR = aiohttp.ClientConnectorCertificateError(
     Mock(), aiohttp.ClientError("Of someone else")
 )
 OTHER_PROTOCOL = aiohttp.ServerDisconnectedError()
+WORKS = make_response()
 
 
 @pytest.fixture(autouse=True)
@@ -36,19 +38,35 @@ def check_login(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     return instance
 
 
+async def _answer(
+    first: Any, last: Any, _path: str, *, allow_redirects: bool = True, **_: Any
+) -> Any:
+    """Return or raise what a request gives."""
+    answer = last if allow_redirects else first
+    if isinstance(answer, Exception):
+        raise answer
+    return answer
+
+
 def make_app(
     answers: dict[str, Any],
     *,
     ssl: bool | None = None,
     unused: dict[str, str] | None = None,
     only_ipv4: dict[str, str] | None = None,
+    link: str = "",
+    webui: Any = WORKS,
     **data: Any,
 ) -> Mock:
     """Return an app that gives these answers on its ports."""
-    clients = {
-        name: SimpleNamespace(get=AsyncMock(side_effect=[answer]), start="/")
-        for name, answer in answers.items()
-    }
+    clients = {}
+    for name, answer in answers.items():
+        # The first is without following a redirect, and the last one stays
+        first, *_, last = answer if isinstance(answer, list) else [answer, answer]
+        get = AsyncMock(side_effect=partial(_answer, first, last))
+        clients[name] = SimpleNamespace(get=get, start="/")
+    if link:
+        data["webui"] = link
     if ssl is not None:
         data["schema"] = {"ssl": "bool"}
     return Mock(
@@ -58,7 +76,10 @@ def make_app(
         find_ports_without_ipv6=AsyncMock(return_value=only_ipv4 or {}),
         find_unused_ports=AsyncMock(return_value=unused or {}),
         options={} if ssl is None else {"ssl": ssl},
-        port=clients.get,
+        port=lambda name, **_: clients[name],
+        webui=SimpleNamespace(
+            get=AsyncMock(side_effect=partial(_answer, webui, webui)), start="/web"
+        ),
     )
 
 
@@ -69,16 +90,47 @@ async def test_checks_the_page_of_each_port(
     """A page that opens can still miss something."""
     app = make_app({"80/tcp": make_response(), "53/udp": None}, ssl=ssl)
     await check_direct_access(Mock(), app)
-    check_page.assert_awaited_once_with(app.clients["80/tcp"])
+    check_page.assert_awaited_once_with(app.clients["80/tcp"], auth=None)
 
 
-async def test_starts_where_the_web_interface_does() -> None:
-    """Some apps have nothing at the start of their port."""
+async def test_uses_the_link_to_the_web_interface(check_page: AsyncMock) -> None:
+    """That has its own path, and can always use HTTPS."""
     answers = {"80/tcp": make_response(), "81/tcp": make_response()}
-    app = make_app(answers, webui="http://[HOST]:[PORT:80]/web")
+    app = make_app(answers, link="https://[HOST]:[PORT:80]/web")
     await check_direct_access(Mock(), app)
-    assert app.clients["80/tcp"].get.await_args.args == ("/web",)
-    assert app.clients["81/tcp"].get.await_args.args == ("/",)
+    assert [call.args[0] for call in check_page.await_args_list] == [
+        app.webui,
+        app.clients["81/tcp"],
+    ]
+    app.clients["80/tcp"].get.assert_not_awaited()
+
+
+async def test_needs_a_web_interface_that_answers() -> None:
+    """Any other port can be for something else, but not this one."""
+    app = make_app(
+        {"80/tcp": None}, link="http://[HOST]:[PORT:80]/", webui=OTHER_PROTOCOL
+    )
+    with pytest.raises(
+        pytest.fail.Exception, match="does not open: ServerDisconnected"
+    ):
+        await check_direct_access(Mock(), app)
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        # A redirect to the number that the port has in the app, or to itself
+        [make_response(302), SSL_ERROR],
+        [make_response(302), aiohttp.TooManyRedirects(Mock(), ())],
+        [aiohttp.ClientPayloadError("Too short"), None],
+    ],
+)
+async def test_finds_a_page_that_does_not_open(answers: list[Any]) -> None:
+    """A web server that answers has to do that well."""
+    with pytest.raises(
+        pytest.fail.Exception, match="page on port 80/tcp does not open"
+    ):
+        await check_direct_access(Mock(), make_app({"80/tcp": answers}))
 
 
 @pytest.mark.parametrize(
@@ -103,13 +155,19 @@ async def test_checks_the_login_of_home_assistant(
         status=401, ok=False, headers={"WWW-Authenticate": kind} if kind else {}
     )
     supervisor = Mock()
-    app = make_app({"80/tcp": answer}, auth_api=auth_api)
+    page = make_response() if checked else answer
+    app = make_app({"80/tcp": [answer, page]}, auth_api=auth_api)
+    client = app.clients["80/tcp"]
     await check_direct_access(supervisor, app)
     if checked:
-        check_login.assert_awaited_once_with(supervisor, app.clients["80/tcp"], "/")
+        username, password = module.LOGIN
+        check_login.assert_awaited_once_with(
+            supervisor, client, "/", username=username, password=password
+        )
+        check_page.assert_awaited_once_with(client, auth=module.LOGIN)
     else:
         check_login.assert_not_awaited()
-    check_page.assert_not_awaited()
+        check_page.assert_not_awaited()
 
 
 @pytest.mark.parametrize("status", [403, 404, 501])

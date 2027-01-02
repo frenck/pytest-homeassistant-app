@@ -60,12 +60,14 @@ def _is_of_another(client: Client, url: str) -> bool:
     return is_same_host and not url.startswith(f"{client.root}/")
 
 
-async def _check_file(client: Client, url: str) -> list[str]:
+async def _check_file(
+    client: Client, url: str, auth: tuple[str, str] | None
+) -> list[str]:
     """Check a file that a page needs, and return the addresses that are in there."""
     if _is_of_another(client, url):
         msg = f"{url} is not a part of the app"
         raise _BrokenFileError(msg)
-    async with client.stream("GET", url, timeout=TIMEOUT) as response:
+    async with client.stream("GET", url, auth=auth, timeout=TIMEOUT) as response:
         if _is_of_another(client, str(response.url)):
             msg = f"{url} goes to {response.url}, which is not a part of the app"
             raise _BrokenFileError(msg)
@@ -89,11 +91,13 @@ async def _check_file(client: Client, url: str) -> list[str]:
         ]
 
 
-async def check_page(client: Client, path: str | None = None) -> Response:
+async def check_page(
+    client: Client, path: str | None = None, *, auth: tuple[str, str] | None = None
+) -> Response:
     """Check that a page opens, with all scripts, styles and images that it links to.
 
     Without a path, that is the page that users get first. Images that are in a stylesheet
-    are not a part of that.
+    are not a part of that. The login in `auth` is sent as basic authentication.
 
     With Ingress, everything has to come from below the address of the app, as anything
     else ends up at Home Assistant itself. Other sites are not checked.
@@ -101,7 +105,7 @@ async def check_page(client: Client, path: str | None = None) -> Response:
     # The app can need what it puts in a cookie with the page, for the files of that page
     if client.cookies is None:
         client = client.new_session()
-    page = await client.get(client.start if path is None else path)
+    page = await client.get(client.start if path is None else path, auth=auth)
     if not page.ok:
         pytest.fail(page.describe(), pytrace=False)
     if _is_of_another(client, page.url):
@@ -123,7 +127,7 @@ async def check_page(client: Client, path: str | None = None) -> Response:
             continue
         seen.add(url)
         try:
-            todo += await _check_file(client, url)
+            todo += await _check_file(client, url, auth)
         except (aiohttp.ClientError, TimeoutError) as err:
             problems.append(f"{url} does not load: {type(err).__name__}")
         except _BrokenFileError as err:

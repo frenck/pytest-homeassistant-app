@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from builders import make_config, make_response
-from pytest_homeassistant_app import Client, Response, basics
+from pytest_homeassistant_app import AppDefaults, Client, Response, basics
 
 CONFIG = {"ports": {"80/tcp": 8080}, "webui": "http://[HOST]:[PORT:80]"}
 
@@ -146,7 +146,9 @@ async def test_has_nothing_to_turn_on(
     """Starting the app again takes time, so there has to be a reason."""
     start_app = AsyncMock()
     with pytest.raises(pytest.skip.Exception, match=reason):
-        await basics.test_direct_access(make_config(**data), start_app, Mock(), ssl=ssl)
+        await basics.test_direct_access(
+            make_config(**data), {}, start_app, Mock(), ssl=ssl
+        )
     start_app.assert_not_awaited()
 
 
@@ -156,7 +158,7 @@ async def test_has_nothing_to_turn_on(
         (
             {"ports": {"80/tcp": None, "81/tcp": 18000, "82/tcp": None, "5/udp": None}},
             False,
-            {"ports": {"80/tcp": 18001, "82/tcp": 18002}, "options": {}},
+            {"ports": {"80/tcp": 18001, "82/tcp": 18003}, "options": {}},
         ),
         (
             {"ports": {"80/tcp": 80}, "options": {"ssl": False}},
@@ -183,7 +185,10 @@ async def test_turns_ports_and_ssl_on(
     if "options" in data:
         data = {**data, "schema": {"ssl": "bool"}}
     start_app, supervisor = AsyncMock(), Mock()
-    await basics.test_direct_access(make_config(**data), start_app, supervisor, ssl=ssl)
+    defaults: AppDefaults = {"ports": {"80/tcp": 18002}}
+    await basics.test_direct_access(
+        make_config(**data), defaults, start_app, supervisor, ssl=ssl
+    )
     start_app.assert_awaited_once_with(**arguments)
     app = start_app.return_value
     app.wait_until_ready.assert_awaited_once_with()

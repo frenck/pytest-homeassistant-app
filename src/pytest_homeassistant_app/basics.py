@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from .browser import OpenPage
     from .config import AppConfig
     from .http import Client
-    from .start import StartApp
+    from .start import AppDefaults, StartApp
     from .supervisor import Supervisor
 
 # Ports that are off by default are published from here, as others can be in use
@@ -121,7 +121,12 @@ async def test_uses_its_ports(shared_app: App) -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("ssl", [False, True], ids=["without_ssl", "with_ssl"])
 async def test_direct_access(
-    app_config: AppConfig, start_app: StartApp, supervisor: Supervisor, *, ssl: bool
+    app_config: AppConfig,
+    app_defaults: AppDefaults,
+    start_app: StartApp,
+    supervisor: Supervisor,
+    *,
+    ssl: bool,
 ) -> None:
     """The app works without Ingress, also on the ports that are off by default."""
     if app_config.startup == RUNS_ONCE:
@@ -132,7 +137,8 @@ async def test_direct_access(
     has_ssl = app_config.has_ssl_option
     if ssl and not has_ssl:
         pytest.skip("This app does not have an option called `ssl`")
-    numbers = (n for n in count(FIRST_PORT) if n not in ports.values())
+    taken = {*app_config.ports.values(), *app_defaults.get("ports", {}).values()}
+    numbers = (number for number in count(FIRST_PORT) if number not in taken)
     added: dict[str, int | None] = {
         name: next(numbers) for name, port in ports.items() if port is None
     }
