@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ssl
+from secrets import token_hex
 from typing import TYPE_CHECKING, NoReturn
 
 import aiohttp
@@ -14,7 +15,7 @@ from .pages import check_page
 
 if TYPE_CHECKING:
     from .app import App
-    from .http import Client
+    from .http import Client, Response
     from .supervisor import Supervisor
 
 # How many seconds a port gets to answer. The app is ready by now, so only something that
@@ -22,8 +23,6 @@ if TYPE_CHECKING:
 TIMEOUT = 10
 # What a proxy for something else than pages can answer, which is fine
 NOT_IMPLEMENTED = 501
-# Of the users that are added, if the app asks for a login of Home Assistant
-PASSWORD = "correct horse"  # noqa: S105
 
 
 async def check_direct_access(supervisor: Supervisor, app: App) -> None:
@@ -71,8 +70,8 @@ def _fail(what: str, problems: dict[str, str]) -> NoReturn:
 
 async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
     """Check what people get on a port, if that is a web server."""
-    client = await _find_web_server(app, name)
-    if not client:
+    client, first = await _find_web_server(app, name)
+    if not client or not first:
         return
     auth = None
     try:
@@ -82,24 +81,30 @@ async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
             response.status == 401
             and login.startswith("basic")
             and app.config.cleaned.get("auth_api")
+            # Nobody sends a login along to another port, which gets a check of its own
+            and response.url.startswith(f"{client.root}/")
         ):
-            # Another one for each port, as Home Assistant adds a user only once
-            username = f"port-{name.partition('/')[0]}"
-            auth = (username, PASSWORD)
+            # Home Assistant adds a user only once, and a test can do this more than once
+            username, password = f"user-{token_hex(4)}", token_hex()
+            auth = (username, password)
             await check_login(
-                supervisor, client, client.start, username=username, password=PASSWORD
+                supervisor, client, client.start, username=username, password=password
             )
             response = await client.get(client.start, auth=auth)
         if response.ok:
             await check_page(client, auth=auth)
     except (aiohttp.ClientError, TimeoutError) as err:
         _fail_request(name, err)
-    if response.status >= 500 and response.status != NOT_IMPLEMENTED:
+    # A port without a page is fine, but not if it sends people there
+    is_gone = response.status == 404 and 300 <= first.status < 400
+    if is_gone or (response.status >= 500 and response.status != NOT_IMPLEMENTED):
         pytest.fail(response.describe(), pytrace=False)
 
 
-async def _find_web_server(app: App, name: str) -> Client | None:
-    """Return a client for a port, or nothing if that is for something else."""
+async def _find_web_server(
+    app: App, name: str
+) -> tuple[Client, Response] | tuple[None, None]:
+    """Return a client for a port with its first answer, if that is a web server."""
     webui = app.config.webui
     is_webui = webui is not None and webui.port == name
     if is_webui:
@@ -114,14 +119,16 @@ async def _find_web_server(app: App, name: str) -> Client | None:
     for client in clients:
         try:
             # Where it goes to says nothing about the port itself
-            await client.get(client.start, timeout=TIMEOUT, allow_redirects=False)
+            first = await client.get(
+                client.start, timeout=TIMEOUT, allow_redirects=False
+            )
         except (aiohttp.ClientError, TimeoutError) as err:
             # An answer that breaks off is that of a web server as well
             if is_webui or isinstance(err, aiohttp.ClientPayloadError):
                 _fail_request(name, err)
         else:
-            return client
-    return None
+            return client, first
+    return None, None
 
 
 def _fail_request(name: str, err: Exception) -> NoReturn:
