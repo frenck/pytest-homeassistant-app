@@ -174,6 +174,8 @@ class Client:
         client = copy(self)
         client.root = client.url = f"{there.scheme}://{there.netloc}"
         client.start = url.removeprefix(client.root)
+        # These can have a login, which is not for that port
+        client.headers = {}
         return client
 
     def _open_session(self) -> aiohttp.ClientSession:

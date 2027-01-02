@@ -224,6 +224,17 @@ def test_follows_the_app_to_another_port(url: str, root: str, start: str) -> Non
     assert (client.root, client.url, client.start) == (root, root, start)
 
 
+def test_keeps_its_headers_to_itself() -> None:
+    """They can have a login, and a browser doesn't send that to another port either."""
+    client = Client("http://app:80", headers={"authorization": "Bearer secret"})
+    same, other = client.follow("http://app:80/x"), client.follow("http://app:81/x")
+    assert same
+    assert other
+    assert same.headers
+    assert not other.headers
+    assert client.headers
+
+
 def test_does_not_follow_to_another_host() -> None:
     """That is not the app anymore."""
     assert Client("http://app").follow("http://example.com/") is None
