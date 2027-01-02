@@ -81,9 +81,10 @@ async def _check_port(supervisor: Supervisor, app: App, name: str) -> None:
             response.status == 401
             and login.startswith("basic")
             and app.config.cleaned.get("auth_api")
-            # Nobody sends a login along to another port, which gets a check of its own
-            and response.url.startswith(f"{client.root}/")
+            and (there := client.follow(response.url))
         ):
+            # Nobody sends a login along to another port, so this has to be the right one
+            client = there
             # Home Assistant adds a user only once, and a test can do this more than once
             username, password = f"user-{token_hex(4)}", token_hex()
             auth = (username, password)

@@ -207,3 +207,23 @@ def test_describes_a_response() -> None:
         f"http://app/ gave 500: {'x' * 500}... (600 bytes in total)"
     )
     assert repr(long) == "<Response 500 of http://app/, 600 bytes>"
+
+
+@pytest.mark.parametrize(
+    ("url", "root", "start"),
+    [
+        ("http://app:80/admin", "http://app:80", "/"),
+        ("http://app:81/admin?x=1", "http://app:81", "/admin?x=1"),
+        ("https://app:80/", "https://app:80", "/"),
+    ],
+)
+def test_follows_the_app_to_another_port(url: str, root: str, start: str) -> None:
+    """Its other ports are a part of the app as well."""
+    client = Client("http://app:80").follow(url)
+    assert client
+    assert (client.root, client.url, client.start) == (root, root, start)
+
+
+def test_does_not_follow_to_another_host() -> None:
+    """That is not the app anymore."""
+    assert Client("http://app").follow("http://example.com/") is None

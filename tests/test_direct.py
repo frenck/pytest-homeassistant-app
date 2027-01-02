@@ -32,6 +32,8 @@ async def handle(request: web.Request) -> web.StreamResponse:
     """Be a web server that has a page for everything that can go wrong."""
     path = request.path
     user = request.headers.get("Authorization")
+    if path.startswith("/login") and user not in request.app[LOGINS]:
+        return web.Response(status=401, headers=ASK)
     if path == "/error":
         return web.Response(status=500, text="Oops")
     if path == "/loop":
@@ -40,7 +42,9 @@ async def handle(request: web.Request) -> web.StreamResponse:
         raise web.HTTPFound(NOWHERE)
     if path == "/to-gone":
         raise web.HTTPFound("/status/404")
-    if path == "/away":
+    if path == "/open" and user:
+        raise web.HTTPBadRequest
+    if path in ("/away", "/login/away"):
         raise web.HTTPFound(request.app[AWAY])
     if path == "/short":
         response = web.StreamResponse(headers={"Content-Length": "9"})
@@ -50,13 +54,13 @@ async def handle(request: web.Request) -> web.StreamResponse:
         return response
     if path == "/to-login":
         raise web.HTTPFound("/login")
-    if path.startswith("/login") and user not in request.app[LOGINS]:
-        return web.Response(status=401, headers=ASK)
     if path == "/anyone" and not user:
         return web.Response(status=401, headers=ASK)
     if path.startswith("/status/"):
         return web.Response(status=int(path.rpartition("/")[2]))
-    text = "<script src='gone.js'></script>" if path.endswith("broken") else "Hello"
+    text = {"broken": "<script src='gone.js'>", "links": "<img src='open'>"}.get(
+        path.rpartition("/")[2], "Hello"
+    )
     status = 404 if path.endswith("gone.js") else 200
     return web.Response(text=text, content_type="text/html", status=status)
 
@@ -252,10 +256,31 @@ async def test_checks_the_login_where_it_is(ports: Ports) -> None:
     other = f"https://{HOST}:{ports.numbers['443/tcp']}/login"
     await ports.add_website("80/tcp", "/away", away=other)
     await ports.check(ssl=True, auth_api=True)
-    assert len(ports.users) == 1
+    assert len(ports.users) == 2
     # And a test can do that again, like after changing an option
     await ports.check(ssl=True, auth_api=True)
-    assert len(ports.users) == 2
+    assert len(ports.users) == 4
+
+
+async def test_keeps_the_login_to_its_own_port(ports: Ports) -> None:
+    """Like a browser, as the other port can be of something that should not see it."""
+    await ports.add_website("81/tcp")
+    other = f"http://{HOST}:{ports.numbers['81/tcp']}/links"
+    await ports.add_website("80/tcp", "/login/away", away=other)
+    await ports.check(auth_api=True)
+    assert ports.users
+
+
+async def test_finds_what_is_behind_the_login_of_another_port(ports: Ports) -> None:
+    """The start of that port says nothing about the page that people get."""
+    await ports.add_website("443/tcp", certificate="user")
+    other = f"https://{HOST}:{ports.numbers['443/tcp']}"
+    await ports.add_website("80/tcp", "/away", away=f"{other}/login/broken")
+    with pytest.raises(pytest.fail.Exception, match=r"gone\.js gave 404"):
+        await ports.check(ssl=True, auth_api=True)
+    await ports.add_website("80/tcp", "/away", away=f"{other}/anyone")
+    with pytest.raises(pytest.fail.Exception, match="With a wrong password"):
+        await ports.check(ssl=True, auth_api=True)
 
 
 async def test_ignores_another_host(ports: Ports) -> None:

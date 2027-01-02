@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from copy import copy
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING
@@ -120,12 +119,8 @@ async def check_page(
 
     todo = [urljoin(base, url) for url in reader.urls]
     sites = {urlsplit(client.url)[:2]: client}
-    parts = urlsplit(page.url)
-    if parts.hostname == urlsplit(client.url).hostname and parts[:2] not in sites:
-        # The app can redirect to another one of its ports, while another host is not ours
-        other = copy(client)
-        other.url = other.root = f"{parts.scheme}://{parts.netloc}"
-        sites[parts[:2]] = other
+    if there := client.follow(page.url):
+        sites[urlsplit(page.url)[:2]] = there
     seen: set[str] = set()
     problems = []
     while todo:
@@ -135,7 +130,7 @@ async def check_page(
             continue
         seen.add(url)
         try:
-            todo += await _check_file(site, url, auth)
+            todo += await _check_file(site, url, auth if site is client else None)
         except (aiohttp.ClientError, TimeoutError) as err:
             problems.append(f"{url} does not load: {type(err).__name__}")
         except _BrokenFileError as err:

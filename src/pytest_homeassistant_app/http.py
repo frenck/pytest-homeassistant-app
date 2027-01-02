@@ -160,6 +160,22 @@ class Client:
         client.cookies.update_cookies(cookies or {}, URL(self.url))
         return client
 
+    def follow(self, url: str) -> Self | None:
+        """Return the client for where a page of this one is, after any redirects.
+
+        The app can send people to another one of its ports, which starts at that page then.
+        On another host, it's not the app anymore.
+        """
+        here, there = urlsplit(self.url), urlsplit(url)
+        if there.hostname != here.hostname:
+            return None
+        if there[:2] == here[:2]:
+            return self
+        client = copy(self)
+        client.root = client.url = f"{there.scheme}://{there.netloc}"
+        client.start = url.removeprefix(client.root)
+        return client
+
     def _open_session(self) -> aiohttp.ClientSession:
         """Return what sends the requests, with the cookies of this visitor."""
         cookies = self.cookies
